@@ -56,34 +56,37 @@ export default function WalletPanel({ networkId }: { networkId: string }) {
             </button>
           </p>
           <p className="hint">{t("wallet.forgetHint")}</p>
-          <dl className="kv kv--grid">
-            <div>
-              <dt>{t("wallet.unshielded")}</dt>
-              <dd>
-                <code className="break" data-testid="wallet-unshielded">
-                  {connection.addresses.unshielded}
-                </code>
-              </dd>
-            </div>
-            <div>
-              <dt>{t("wallet.shielded")}</dt>
-              <dd>
-                <code className="break">{connection.addresses.shielded}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>{t("wallet.dust")}</dt>
-              <dd>
-                <code className="break">{connection.addresses.dust}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>{t("wallet.indexer")}</dt>
-              <dd>
-                <code className="break">{connection.config.indexerUri}</code>
-              </dd>
-            </div>
-          </dl>
+          <details className="wallet-details" data-testid="wallet-details">
+            <summary>{t("wallet.details")}</summary>
+            <dl className="kv kv--grid">
+              <div>
+                <dt>{t("wallet.unshielded")}</dt>
+                <dd>
+                  <code className="break" data-testid="wallet-unshielded">
+                    {connection.addresses.unshielded}
+                  </code>
+                </dd>
+              </div>
+              <div>
+                <dt>{t("wallet.shielded")}</dt>
+                <dd>
+                  <code className="break">{connection.addresses.shielded}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>{t("wallet.dust")}</dt>
+                <dd>
+                  <code className="break">{connection.addresses.dust}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>{t("wallet.indexer")}</dt>
+                <dd>
+                  <code className="break">{connection.config.indexerUri}</code>
+                </dd>
+              </div>
+            </dl>
+          </details>
         </>
       ) : !chosen ? (
         <p className="muted">{t("wallet.none")}</p>

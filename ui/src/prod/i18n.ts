@@ -219,6 +219,7 @@ const en = {
   "wallet.forget": "Forget the connection",
   "wallet.forgetHint":
     "The page stops using the wallet. To remove this site's access for good, remove it in the wallet.",
+  "wallet.details": "Addresses and indexer",
   "wallet.shielded": "Shielded address",
   "wallet.unshielded": "Unshielded address",
   "wallet.dust": "DUST address",
@@ -881,6 +882,7 @@ const fr: Record<ProdKey, string> = {
   "wallet.forget": "Oublier la connexion",
   "wallet.forgetHint":
     "La page cesse d'utiliser le portefeuille. Pour retirer définitivement l'accès de ce site, retirez-le dans le portefeuille.",
+  "wallet.details": "Adresses et indexeur",
   "wallet.shielded": "Adresse protégée",
   "wallet.unshielded": "Adresse non protégée",
   "wallet.dust": "Adresse DUST",

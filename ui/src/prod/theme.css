@@ -478,6 +478,40 @@ label:has(> .visually-hidden:focus-visible) {
   min-height: var(--hit);
 }
 
+.wallet-details {
+  margin-top: var(--space-2);
+}
+
+.wallet-details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.wallet-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.wallet-details > summary::before {
+  content: "▸";
+  display: inline-block;
+  transition: transform var(--motion);
+}
+
+.wallet-details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.wallet-details > summary:hover {
+  color: var(--text);
+}
+
 .role__text {
   color: var(--muted);
   font-size: var(--text-sm);

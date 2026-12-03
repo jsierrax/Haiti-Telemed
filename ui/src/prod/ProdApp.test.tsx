@@ -69,14 +69,16 @@ describe("production page", () => {
     expect(await screen.findByText(/No Midnight wallet in this browser/)).toBeTruthy();
   });
 
-  it("connects a wallet and shows its addresses", async () => {
+  it("connects a wallet and keeps its addresses folded until opened", async () => {
     installWallet();
     render(<ProdApp settings={settings} />);
     fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
-    expect((await screen.findByTestId("wallet-unshielded")).textContent).toBe(
+    const details = await screen.findByTestId("wallet-details");
+    expect(details.hasAttribute("open")).toBe(false);
+    expect(within(details).getByTestId("wallet-unshielded").textContent).toBe(
       "mn_addr_undeployed1xyz",
     );
-    expect(screen.getByText("http://127.0.0.1:8088/api/v4/graphql")).toBeTruthy();
+    expect(within(details).getByText("http://127.0.0.1:8088/api/v4/graphql")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Forget the connection" }));
     expect(await screen.findByRole("button", { name: "Connect" })).toBeTruthy();
   });

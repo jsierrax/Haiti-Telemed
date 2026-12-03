@@ -191,7 +191,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await expect(home.getByTestId("vault-ready")).toBeVisible();
     await shot(home, "01-home");
     await home.getByRole("button", { name: "Connect", exact: true }).click();
-    await expect(home.getByTestId("wallet-unshielded")).toBeVisible();
+    await expect(home.getByTestId("wallet-details")).toBeVisible();
     await shot(home, "02-home-wallet-connected");
 
     // The clinic sets up and shows its ID.
@@ -397,7 +397,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await shot(onPhone, "18-patient-french-phone");
     const night = await party("/", "en", "dark");
     await night.getByRole("button", { name: "Connect", exact: true }).click();
-    await expect(night.getByTestId("wallet-unshielded")).toBeVisible();
+    await expect(night.getByTestId("wallet-details")).toBeVisible();
     await shot(night, "19-home-night-mode");
   } finally {
     for (const context of open) await context.close().catch(() => {});
