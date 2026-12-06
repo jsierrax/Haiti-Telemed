@@ -15,7 +15,7 @@ import { createLedger9ProofProvider, type UnprovenTx } from "@midnight-ntwrk/mid
 import { Contract } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { type PrivateState, witnesses } from "@telesphoros/contract/witnesses";
 import { toHex } from "../vault";
-import { indexerStates } from "./indexer";
+import { type IndexerSource, indexerStates } from "./indexer";
 import type { ProverHandle } from "./provers";
 import { ZK_BASE, zkFiles } from "./zk";
 
@@ -47,8 +47,8 @@ const compiled = CompiledContract.make("telesphoros", Contract<PrivateState>).pi
 
 export type CallRequest = {
   readonly networkId: string;
-  /** The indexer's GraphQL address, from the wallet or from HRDF's service. */
-  readonly indexer: string;
+  /** The indexer's GraphQL address(es), from the wallet and/or HRDF's service. */
+  readonly indexer: IndexerSource;
   readonly contract: string;
   readonly circuit: CircuitName;
   readonly args: readonly unknown[];

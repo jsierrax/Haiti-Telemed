@@ -23,18 +23,35 @@ type Row = {
   transaction?: { block?: { ledgerParameters?: string; protocolVersion?: number } };
 };
 
+/** One indexer address, or several to try in order (wallet first, then HRDF's proxy). */
+export type IndexerSource = string | readonly string[];
+
 /** The indexer couldn't be reached, or has no such contract. */
 export class IndexerError extends Error {
   constructor(
     readonly problem: "unreachable" | "no contract",
     detail = "",
+    readonly status?: number,
   ) {
     super(detail ? `${problem}: ${detail}` : problem);
     this.name = "IndexerError";
   }
 }
 
-async function latest(url: string, address: string, fetchFn: typeof fetch): Promise<Row> {
+/*
+  Indexer addresses that refused browser reads in this session (e.g. an expired 1AM session token
+  returning HTTP 401, or a decommissioned endpoint returning 410). When a fallback is available,
+  later polls skip straight to it instead of repeating the refused request every 15 seconds.
+*/
+const rejected = new Set<string>();
+const PERMANENT_REFUSAL = new Set([401, 403, 410]);
+
+/** For tests: forget which indexer addresses failed earlier. */
+export function forgetRejectedIndexers(): void {
+  rejected.clear();
+}
+
+async function latestFrom(url: string, address: string, fetchFn: typeof fetch): Promise<Row> {
   let res: Response;
   try {
     res = await fetchFn(url, {
@@ -45,11 +62,35 @@ async function latest(url: string, address: string, fetchFn: typeof fetch): Prom
   } catch (err) {
     throw new IndexerError("unreachable", String(err));
   }
-  if (!res.ok) throw new IndexerError("unreachable", `HTTP ${res.status}`);
+  if (!res.ok) throw new IndexerError("unreachable", `HTTP ${res.status}`, res.status);
   const body = (await res.json()) as { data?: { contractAction: Row | null }; errors?: unknown };
   const row = body.data?.contractAction;
   if (!row) throw new IndexerError("no contract", address);
   return row;
+}
+
+async function latest(source: IndexerSource, address: string, fetchFn: typeof fetch): Promise<Row> {
+  const list = typeof source === "string" ? [source] : source;
+  const order = [...list.filter((u) => !rejected.has(u)), ...list.filter((u) => rejected.has(u))];
+  let lastError: unknown;
+  for (const url of order) {
+    try {
+      const row = await latestFrom(url, address, fetchFn);
+      rejected.delete(url);
+      return row;
+    } catch (err) {
+      if (err instanceof IndexerError && err.problem === "no contract") throw err;
+      if (
+        err instanceof IndexerError &&
+        err.status !== undefined &&
+        PERMANENT_REFUSAL.has(err.status)
+      ) {
+        rejected.add(url);
+      }
+      lastError = err;
+    }
+  }
+  throw lastError ?? new IndexerError("unreachable", "no indexer");
 }
 
 /**
@@ -57,7 +98,10 @@ async function latest(url: string, address: string, fetchFn: typeof fetch): Prom
  * Midnight.js 5 passes states around as bytes tagged with the ledger that wrote them; this page
  * only speaks ledger 9.
  */
-export function indexerStates(url: string, fetchFn: typeof fetch = fetch): PublicDataProvider {
+export function indexerStates(
+  url: IndexerSource,
+  fetchFn: typeof fetch = fetch,
+): PublicDataProvider {
   return {
     async queryZSwapAndContractState(address: string) {
       const row = await latest(url, address, fetchFn);
@@ -80,7 +124,7 @@ export function indexerStates(url: string, fetchFn: typeof fetch = fetch): Publi
 
 /** The contract's public ledger, as anyone can read it. */
 export async function readLedger(
-  url: string,
+  url: IndexerSource,
   address: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<Ledger> {

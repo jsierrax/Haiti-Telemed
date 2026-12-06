@@ -4,7 +4,7 @@
 
 import type { Ledger } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { readLedger } from "./chain/indexer";
+import { type IndexerSource, readLedger } from "./chain/indexer";
 import {
   type Backup,
   createRoleVault,
@@ -187,17 +187,19 @@ export function useVaultEntry<T>(name: string) {
  * every `everyMs` and when the tab regains focus, so a page left open sees what other parties do
  * (a study opened, a visit recorded, an answer given) without being reloaded.
  */
-export function useLedger(url: string | null, contract: string, everyMs = 15_000) {
+export function useLedger(url: IndexerSource | null, contract: string, everyMs = 15_000) {
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [count, setCount] = useState(0);
   const refresh = useCallback(() => setCount((c) => c + 1), []);
+  const key = typeof url === "string" ? url : url ? url.join("\0") : "";
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `count` is how refresh() reads it again.
   useEffect(() => {
-    if (!url) return;
+    if (!key) return;
     let live = true;
-    readLedger(url, contract).then(
+    const urls = key.split("\0");
+    readLedger(urls.length === 1 ? (urls[0] ?? key) : urls, contract).then(
       (l) => {
         if (!live) return;
         setLedger(l);
@@ -208,17 +210,17 @@ export function useLedger(url: string | null, contract: string, everyMs = 15_000
     return () => {
       live = false;
     };
-  }, [url, contract, count]);
+  }, [key, contract, count]);
 
   useEffect(() => {
-    if (!url) return;
+    if (!key) return;
     const timer = setInterval(refresh, everyMs);
     window.addEventListener("focus", refresh);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [url, everyMs, refresh]);
+  }, [key, everyMs, refresh]);
 
   return { ledger, error, refresh, setLedger };
 }

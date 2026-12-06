@@ -14,7 +14,7 @@ import type { PrivateState } from "@telesphoros/contract/witnesses";
 import { useState } from "react";
 import { buildCall, type CircuitName, proveCall, RefusedError } from "./chain/call";
 import { payWithHrdf, ServiceError } from "./chain/hrdf";
-import { IndexerError } from "./chain/indexer";
+import { IndexerError, type IndexerSource } from "./chain/indexer";
 import { payWithWallet } from "./chain/pay";
 import { openProver } from "./chain/provers";
 import { waitForLedger } from "./chain/read";
@@ -45,7 +45,7 @@ export type ActionContext = {
   readonly connection: Connection | null;
   readonly prover: Prover;
   /** Where to read the ledger (chain/read.ts). */
-  readonly readUrl: string;
+  readonly readUrl: IndexerSource;
   /** Who pays: the person's own wallet unless said otherwise. */
   readonly payer?: Payer;
 };
