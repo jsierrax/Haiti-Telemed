@@ -206,6 +206,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
       crypto.getRandomValues(new Uint8Array(n)),
     );
     const leaf = commitmentOf(bundle);
+    document.querySelector(".detail-panel")?.scrollTo?.({ top: 0, behavior: "smooth" });
     const done = await action.run(
       {
         circuit: "recordVisit",
@@ -376,13 +377,19 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
     </DetailPanel>
   ) : null;
 
-  // While writing: the review once checked, then the stages, then the patient's copy.
+  // While writing: the stages at the top once started, then the review or the patient's copy.
   const newPanel =
     stage === "review" || steps || (stage === "done" && recorded) ? (
       <DetailPanel
         title={stage === "review" && !steps ? t("clinic.review") : t("clinic.newVisit")}
         onClose={() => (action.busy ? undefined : stage === "done" ? another() : setStage("form"))}
       >
+        {steps && (
+          <DetailSection title={t("ui.timeline")}>
+            <Timeline steps={steps} label={t("steps.label")} announce={false} />
+          </DetailSection>
+        )}
+        <ActionStatus {...action} network={settings.networkId} />
         {stage === "review" && canRecord && (
           <section aria-labelledby="detail-panel-title">
             <div className="review">
@@ -406,12 +413,6 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
             </PrimaryButton>
           </section>
         )}
-        {steps && (
-          <DetailSection title={t("ui.timeline")}>
-            <Timeline steps={steps} label={t("steps.label")} announce={false} />
-          </DetailSection>
-        )}
-        <ActionStatus {...action} network={settings.networkId} />
         {action.result && (
           <Disclosure
             publicItems={inspectorItems(action.result.disclosure.public, t)}
