@@ -11,6 +11,7 @@ import { stepsOf } from "../actionSteps";
 import { activityOf } from "../activity";
 import { readUrlOf } from "../chain/read";
 import ActionStatus from "../components/ActionStatus";
+import QrScanner from "../components/QrScanner";
 import VisitCopyPanel from "../components/VisitCopyPanel";
 import {
   FORM_FIELDS,
@@ -18,6 +19,7 @@ import {
   type FormGroup,
   labValuesOf,
   latestVisitFor,
+  returningPatientsOf,
   sectionState,
   VisitFormFields,
   VisitReview,
@@ -106,13 +108,43 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const [checked, setChecked] = useState(false);
   const [recorded, setRecorded] = useState<VisitBundle | null>(null);
   const [recordedEncPub, setRecordedEncPub] = useState<string | null>(null);
+  const [scanningCard, setScanningCard] = useState(false);
   const [given, setGiven] = useVaultEntry<string[]>("clinic/given");
   const [givenNow, setGivenNow] = useState<string[] | null>(null);
   const view = useView("clinic");
   const [selected, setSelected] = useState<string | null>(null);
 
+  const returningPatients = returningPatientsOf(visits ?? [], visitKeys);
+  const selectedPatientRef = parsePatientCard(patientRef)?.patientRef ?? "";
   const lastVisit = latestVisitFor(visits ?? [], patientRef);
   const todayVisit = latestVisitFor(visits ?? [], patientRef, today());
+
+  const pickReturningPatient = (ref: string) => {
+    setScanningCard(false);
+    if (ref === "") {
+      setPatientRefState("");
+      const blank = { ...input, patient: emptyVisit().patient };
+      setInputState(blank);
+      if (checked) setProblems(checkVisit(blank, "", FORM_FIELDS, FORM_LIMITS));
+      if (stage === "review") setStage("form");
+      return;
+    }
+    const chosenPatient = returningPatients.find((p) => p.patientRef === ref);
+    if (!chosenPatient) return;
+    setPatientRefState(chosenPatient.card);
+    const nextInput: VisitInput = {
+      ...input,
+      patient: {
+        localId: chosenPatient.localId,
+        age: String(chosenPatient.age),
+        sex: chosenPatient.sex,
+        language: chosenPatient.language,
+      },
+    };
+    setInputState(nextInput);
+    if (checked) setProblems(checkVisit(nextInput, chosenPatient.card, FORM_FIELDS, FORM_LIMITS));
+    if (stage === "review") setStage("form");
+  };
 
   const patientDetailsFrom = (prev: VisitBundle): VisitInput["patient"] => ({
     localId: prev.visit.patient.syntheticId,
@@ -236,6 +268,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
     setChecked(false);
     setRecorded(null);
     setRecordedEncPub(null);
+    setScanningCard(false);
     action.reset();
     setStage("form");
   };
@@ -539,6 +572,27 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
             >
               {(["patient", "triage", "labs", "doctor"] as const).map((group) => (
                 <FormSection key={group} title={t(`visit.group.${group}`)} pill={pillOf(group)}>
+                  {group === "patient" && returningPatients.length > 0 && (
+                    <div className="field">
+                      <label htmlFor="returning-patient-pick">{t("visit.returningPick")}</label>
+                      <select
+                        id="returning-patient-pick"
+                        value={
+                          returningPatients.some((p) => p.patientRef === selectedPatientRef)
+                            ? selectedPatientRef
+                            : ""
+                        }
+                        onChange={(e) => pickReturningPatient(e.target.value)}
+                      >
+                        <option value="">— {t("visit.newPatient")} —</option>
+                        {returningPatients.map((p) => (
+                          <option key={p.patientRef} value={p.patientRef}>
+                            {`${p.localId} · ${p.age} ${p.sex} (${p.lastDate})`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   {group === "patient" && lastVisit && (
                     <div
                       className="notice notice--form"
@@ -583,6 +637,29 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
                     patientRef={patientRef}
                     setPatientRef={setPatientRef}
                     problems={problems}
+                    patientCardAction={
+                      group === "patient" ? (
+                        scanningCard ? (
+                          <QrScanner
+                            onText={(text) => {
+                              setScanningCard(false);
+                              setPatientRef(text.trim());
+                            }}
+                            onCancel={() => setScanningCard(false)}
+                          />
+                        ) : (
+                          <p className="actions-row">
+                            <button
+                              type="button"
+                              className="bracketed"
+                              onClick={() => setScanningCard(true)}
+                            >
+                              {t("visit.scanCard")}
+                            </button>
+                          </p>
+                        )
+                      ) : undefined
+                    }
                   />
                 </FormSection>
               ))}

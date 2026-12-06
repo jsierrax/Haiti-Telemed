@@ -3,7 +3,7 @@ import type { VisitBundle } from "@telesphoros/backend/storage/bundle";
 import type { VisitInput } from "../../lib/api";
 import { type Problem, readValue, warningsOf } from "../../lib/visitForm";
 import { type ProdKey, useProdT } from "../i18n";
-import { parsePatientCard } from "../visitCopy";
+import { commitmentHex, parsePatientCard } from "../visitCopy";
 
 /** The visit's fields in the order of the consultation, checked as the demo checks them. */
 export const FORM_FIELDS = FIELDS.map((f) => ({ ...f }));
@@ -23,6 +23,52 @@ export const GROUP_FIELDS: Record<FormGroup, readonly string[]> = {
   labs: FORM_FIELDS.filter((f) => f.group === "labs").map((f) => f.key),
   doctor: ["ecg", "otoscope"],
 };
+
+export type ReturningPatient = {
+  readonly patientRef: string;
+  /** `tpc1.<ref>.<encPub>` when the clinic has their encryption key, else `<ref>`. */
+  readonly card: string;
+  readonly localId: string;
+  readonly age: number;
+  readonly sex: "F" | "M";
+  readonly language: "ht" | "fr";
+  readonly lastDate: string;
+};
+
+/**
+ * Distinct patients seen at this clinic, most recent first, with their latest demographics and
+ * stored encryption card key (if any), for one-click selection on return visits.
+ */
+export function returningPatientsOf(
+  visits: readonly VisitBundle[],
+  visitKeys?: Record<string, string> | null,
+): ReturningPatient[] {
+  const seen = new Map<string, ReturningPatient>();
+  const keys = new Map<string, string>();
+  for (let i = visits.length - 1; i >= 0; i--) {
+    const b = visits[i];
+    if (!b) continue;
+    if (!keys.has(b.patientRef)) {
+      const pub = visitKeys?.[commitmentHex(b)];
+      if (pub) keys.set(b.patientRef, pub);
+    }
+    if (!seen.has(b.patientRef)) {
+      seen.set(b.patientRef, {
+        patientRef: b.patientRef,
+        card: b.patientRef,
+        localId: b.visit.patient.syntheticId,
+        age: b.visit.patient.age,
+        sex: b.visit.patient.sex,
+        language: b.visit.patient.language,
+        lastDate: b.visit.visitDate,
+      });
+    }
+  }
+  return [...seen.values()].map((p) => {
+    const pub = keys.get(p.patientRef);
+    return pub ? { ...p, card: `tpc1.${p.patientRef}.${pub}` } : p;
+  });
+}
 
 /** The most recent visit recorded by this clinic for the patient named on `rawCard`, or null. */
 export function latestVisitFor(
@@ -127,6 +173,7 @@ export function VisitFormFields({
   setPatientRef,
   problems,
   only,
+  patientCardAction,
 }: {
   input: VisitInput;
   setInput: (f: (v: VisitInput) => VisitInput) => void;
@@ -134,6 +181,8 @@ export function VisitFormFields({
   setPatientRef: (v: string) => void;
   problems: Record<string, Problem>;
   only?: FormGroup;
+  /** Optional control rendered with the Patient's pseudonym field (e.g. a QR scanner). */
+  patientCardAction?: React.ReactNode;
 }) {
   const { t, lang } = useProdT();
   const problemText = (id: string, problem: Problem) => visitProblemText(id, problem, t, lang);
@@ -195,14 +244,17 @@ export function VisitFormFields({
           <legend className={legend}>{t("visit.group.patient")}</legend>
           <p className="hint">{t("visit.pseudonymHint")}</p>
           {field("patientRef", t("visit.pseudonym"), (props) => (
-            <input
-              {...props}
-              className="input--wide"
-              autoComplete="off"
-              spellCheck={false}
-              value={patientRef}
-              onChange={(e) => setPatientRef(e.target.value)}
-            />
+            <>
+              <input
+                {...props}
+                className="input--wide"
+                autoComplete="off"
+                spellCheck={false}
+                value={patientRef}
+                onChange={(e) => setPatientRef(e.target.value)}
+              />
+              {patientCardAction}
+            </>
           ))}
           <div className="field-grid">
             {field("localId", t("visit.localId"), (props) => (

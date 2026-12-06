@@ -11,6 +11,7 @@ import {
   GROUP_FIELDS,
   labValuesOf,
   latestVisitFor,
+  returningPatientsOf,
   sectionState,
   VisitFormFields,
   visitFieldLabel,
@@ -25,6 +26,7 @@ import { readSettings, type Settings } from "./settings";
 import { vault } from "./store";
 import { studyIdOf, studyNameOf } from "./studies";
 import { freshVaults } from "./testVaults";
+import { commitmentHex } from "./visitCopy";
 
 const result = readSettings({
   VITE_CONTRACT_ADDRESS: "ab".repeat(32),
@@ -234,6 +236,19 @@ describe("the clinic's form, in sections", () => {
     expect(Object.keys(labs).sort()).toEqual([...GROUP_FIELDS.labs].sort());
     expect(labs.glucose).toBe("148");
     expect(labs.heartRate).toBeUndefined();
+
+    const encPub = "09".repeat(32);
+    const list = returningPatientsOf([earlier, todayB], { [commitmentHex(todayB)]: encPub });
+    expect(list).toHaveLength(1);
+    expect(list[0]).toEqual({
+      patientRef: "02".repeat(32),
+      card: `tpc1.${"02".repeat(32)}.${encPub}`,
+      localId: "AQ-09",
+      age: 34,
+      sex: "F",
+      language: "ht",
+      lastDate: "2026-12-06",
+    });
   });
 });
 

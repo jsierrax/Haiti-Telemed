@@ -478,6 +478,9 @@ const en = {
   "visit.group.doctor": "4. Doctor",
   "visit.pseudonymHint":
     "From the patient's card (copy the card code from their page): it includes their pseudonym and encryption key without revealing their name.",
+  "visit.returningPick": "Returning patient",
+  "visit.newPatient": "New patient",
+  "visit.scanCard": "Scan patient's card",
   "visit.returningToday":
     "Returning patient (seen earlier today): patient details filled from the last visit. Please re-check vitals in Triage.",
   "visit.returning":
@@ -1172,6 +1175,9 @@ const fr: Record<ProdKey, string> = {
   "visit.group.doctor": "4. Médecin",
   "visit.pseudonymHint":
     "Depuis la carte du patient (copiez le code de la carte sur sa page) : il contient son pseudonyme et sa clé de chiffrement sans révéler son nom.",
+  "visit.returningPick": "Patient déjà venu",
+  "visit.newPatient": "Nouveau patient",
+  "visit.scanCard": "Scanner la carte du patient",
   "visit.returningToday":
     "Patient déjà venu (vu plus tôt aujourd'hui) : informations reprises de la dernière consultation. Veuillez revérifier les constantes au Triage.",
   "visit.returning":
