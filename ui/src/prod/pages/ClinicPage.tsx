@@ -19,6 +19,8 @@ import {
   sectionState,
   VisitFormFields,
   VisitReview,
+  visitFieldLabel,
+  visitProblemText,
 } from "../components/VisitForm";
 import { useHistory } from "../history";
 import { type ProdKey, useProdT } from "../i18n";
@@ -43,7 +45,7 @@ import StatusPill from "../ui/StatusPill";
 import Timeline from "../ui/Timeline";
 import { fromHex, toHex } from "../vault";
 import { ICONS, useView, viewKey } from "../views";
-import { commitmentHex } from "../visitCopy";
+import { commitmentHex, parsePatientCard } from "../visitCopy";
 import WalletPanel from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
 
@@ -89,6 +91,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   } = useLedger(connection ? readUrl : null, settings.contractAddress);
   const [identity, setIdentity] = useVaultEntry<Identity>("clinic/identity");
   const [visits, setVisits] = useVaultEntry<VisitBundle[]>("clinic/visits");
+  const [visitKeys, setVisitKeys] = useVaultEntry<Record<string, string>>("clinic/visitKeys");
   const [prover, setProver] = useState<Prover>(defaultProver(settings.provers));
   const action = useAction("clinic");
   const history = useHistory("clinic");
@@ -100,19 +103,35 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const [problems, setProblems] = useState<Record<string, Problem>>({});
   const [checked, setChecked] = useState(false);
   const [recorded, setRecorded] = useState<VisitBundle | null>(null);
+  const [recordedEncPub, setRecordedEncPub] = useState<string | null>(null);
   const [given, setGiven] = useVaultEntry<string[]>("clinic/given");
   const [givenNow, setGivenNow] = useState<string[] | null>(null);
   const view = useView("clinic");
   const [selected, setSelected] = useState<string | null>(null);
 
   // A change to the form after the check goes back to the form: the review must show what is recorded.
+  // Once checked, keep the error list in sync as each field is corrected.
   const setInput = (f: (v: VisitInput) => VisitInput) => {
-    setInputState(f);
+    setInputState((prev) => {
+      const next = f(prev);
+      if (checked) setProblems(checkVisit(next, patientRef, FORM_FIELDS, FORM_LIMITS));
+      return next;
+    });
     if (stage === "review") setStage("form");
   };
   const setPatientRef = (v: string) => {
     setPatientRefState(v);
+    if (checked) setProblems(checkVisit(input, v, FORM_FIELDS, FORM_LIMITS));
     if (stage === "review") setStage("form");
+  };
+
+  const focusField = (fieldId: string) => {
+    const el = document.getElementById(`f-${fieldId}`);
+    if (!el) return;
+    const details = el.closest("details");
+    if (details) details.open = true;
+    el.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    el.focus();
   };
 
   const createIdentity = async () => {
@@ -144,7 +163,13 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
       }
       throw err;
     }
-    const patient = fromHex(patientRef.trim().toLowerCase());
+    const card = parsePatientCard(patientRef);
+    if (!card) {
+      setProblems({ patientRef: "invalid" });
+      setStage("form");
+      return;
+    }
+    const patient = fromHex(card.patientRef);
     const bundle = newBundle(visit, clinicId, patient, (n) =>
       crypto.getRandomValues(new Uint8Array(n)),
     );
@@ -161,7 +186,11 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
     );
     if (done) {
       await setVisits([...(visits ?? []), bundle]);
+      if (card.encPub) {
+        await setVisitKeys({ ...(visitKeys ?? {}), [commitmentHex(bundle)]: card.encPub });
+      }
       setRecorded(bundle);
+      setRecordedEncPub(card.encPub);
       setStage("done");
       refresh();
     }
@@ -173,6 +202,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
     setProblems({});
     setChecked(false);
     setRecorded(null);
+    setRecordedEncPub(null);
     action.reset();
     setStage("form");
   };
@@ -207,19 +237,23 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   };
 
   /** The copy, and whether the patient has it. */
-  const copyBlock = (v: VisitBundle) => (
-    <>
-      <VisitCopyPanel bundle={v} />
-      <label className="check-row">
-        <input
-          type="checkbox"
-          checked={givenSet.has(commitmentHex(v))}
-          onChange={(e) => void markGiven(v, e.target.checked)}
-        />{" "}
-        {t("clinic.given")}
-      </label>
-    </>
-  );
+  const copyBlock = (v: VisitBundle, encPubOverride?: string | null) => {
+    const id = commitmentHex(v);
+    const encPub = encPubOverride ?? visitKeys?.[id] ?? null;
+    return (
+      <>
+        <VisitCopyPanel bundle={v} encPub={encPub} />
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={givenSet.has(id)}
+            onChange={(e) => void markGiven(v, e.target.checked)}
+          />{" "}
+          {t("clinic.given")}
+        </label>
+      </>
+    );
+  };
 
   const visitRow = (v: VisitBundle) => {
     const id = commitmentHex(v);
@@ -359,7 +393,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
         )}
         {stage === "done" && recorded && (
           <>
-            {copyBlock(recorded)}
+            {copyBlock(recorded, recordedEncPub)}
             <p>
               <button type="button" className="bracketed" onClick={another}>
                 {t("clinic.another")}
@@ -483,9 +517,26 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
                 </FormSection>
               ))}
               {Object.keys(problems).length > 0 && (
-                <p className="status status--error" role="alert">
-                  {t("clinic.fix", { count: Object.keys(problems).length })}
-                </p>
+                <div className="status status--error" role="alert">
+                  <p className="fix-summary">
+                    {t("clinic.fix", { count: Object.keys(problems).length })}
+                  </p>
+                  <ul className="fix-list">
+                    {Object.entries(problems).map(([fieldId, problem]) => (
+                      <li key={fieldId}>
+                        <button
+                          type="button"
+                          className="link-button fix-list__jump"
+                          onClick={() => focusField(fieldId)}
+                        >
+                          {visitFieldLabel(fieldId, t)}
+                        </button>
+                        {": "}
+                        {visitProblemText(fieldId, problem, t, lang)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
               <Segmented
                 name="clinic-prover"

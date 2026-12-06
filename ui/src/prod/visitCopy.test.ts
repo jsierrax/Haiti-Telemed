@@ -2,7 +2,21 @@ import { visitFromInput } from "@telesphoros/backend/data/entry";
 import { newBundle } from "@telesphoros/backend/storage/bundle";
 import qrcode from "qrcode-generator";
 import { describe, expect, it } from "vitest";
-import { commitmentHex, decodeCopy, encodeCopy } from "./visitCopy";
+import { toHex } from "./vault";
+import {
+  commitmentHex,
+  decodeCopy,
+  decryptCopyWithPassphrase,
+  encodeCopy,
+  encryptCopyWithPassphrase,
+  generatePassphrase,
+  inspectCopy,
+  makePatientCard,
+  openSealedCopy,
+  parsePatientCard,
+  patientEncPublic,
+  sealCopy,
+} from "./visitCopy";
 
 const visit = visitFromInput(
   {
@@ -28,12 +42,30 @@ const visit = visitFromInput(
   "Aquin Community Hospital",
   new Date("2026-11-01"),
 );
-const bundle = newBundle(visit, new Uint8Array(32).fill(1), new Uint8Array(32).fill(2), (n) =>
+const clinicId = new Uint8Array(32).fill(1);
+const patientSecret = new Uint8Array(32).fill(7);
+const otherSecret = new Uint8Array(32).fill(8);
+const bundle = newBundle(visit, clinicId, new Uint8Array(32).fill(2), (n) =>
   new Uint8Array(n).fill(3),
 );
 
+describe("the patient's card", () => {
+  it("encodes and parses a card, and derives unlinkable encryption keys per clinic", () => {
+    const pubA = patientEncPublic(patientSecret, clinicId);
+    const pubB = patientEncPublic(patientSecret, new Uint8Array(32).fill(9));
+    expect(toHex(pubA)).not.toBe(toHex(pubB));
+
+    const ref = "aa".repeat(32);
+    const card = makePatientCard(ref, pubA);
+    expect(card).toMatch(/^tpc1\.[0-9a-f]{64}\.[0-9a-f]{64}$/);
+    expect(parsePatientCard(card)).toEqual({ patientRef: ref, encPub: toHex(pubA) });
+    expect(parsePatientCard(ref)).toEqual({ patientRef: ref, encPub: null });
+    expect(parsePatientCard("HoodNawi00000")).toBeNull();
+  });
+});
+
 describe("the patient's copy of a visit", () => {
-  it("comes back as it went, with the same commitment", () => {
+  it("decodes legacy plaintext copies with the same commitment", () => {
     const back = decodeCopy(encodeCopy(bundle));
     expect(back).toEqual(bundle);
     expect(commitmentHex(back as typeof bundle)).toBe(commitmentHex(bundle));
@@ -45,12 +77,55 @@ describe("the patient's copy of a visit", () => {
     const broken = JSON.parse(encodeCopy(bundle));
     broken.salt = "zz";
     expect(decodeCopy(JSON.stringify(broken))).toBeNull();
+    expect(inspectCopy("tsr1.abc")).toBeNull();
   });
 
-  it("fits one QR code even with both notes at their longest", () => {
+  it("seals a visit for one patient's card key so nobody else can read it", () => {
+    const pub = toHex(patientEncPublic(patientSecret, clinicId));
+    const sealed = sealCopy(bundle, pub);
+    // No medical data or patient local ID appears in plaintext.
+    expect(sealed).not.toContain("AQ-0042");
+    expect(sealed).not.toContain("Aquin");
+    expect(sealed).not.toContain("142");
+
+    const inspected = inspectCopy(sealed);
+    expect(inspected?.kind).toBe("sealed");
+    if (inspected?.kind !== "sealed") throw new Error("expected sealed copy");
+
+    const opened = openSealedCopy(inspected.envelope, patientSecret);
+    expect(opened).toEqual(bundle);
+    expect(commitmentHex(opened as typeof bundle)).toBe(commitmentHex(bundle));
+
+    // Another patient cannot decrypt it.
+    expect(openSealedCopy(inspected.envelope, otherSecret)).toBeNull();
+
+    // Tampering with the clinicId or ciphertext fails authentication.
+    expect(
+      openSealedCopy({ ...inspected.envelope, clinicId: "ff".repeat(32) }, patientSecret),
+    ).toBeNull();
+  });
+
+  it("fits one encrypted QR code even with both notes at their longest", () => {
+    const pub = toHex(patientEncPublic(patientSecret, clinicId));
+    const sealed = sealCopy(bundle, pub);
     const qr = qrcode(0, "M");
-    qr.addData(encodeCopy(bundle));
+    qr.addData(sealed);
     qr.make();
     expect(qr.getModuleCount()).toBeLessThanOrEqual(177);
+  });
+
+  it("encrypts and decrypts a fallback file with a one-time passphrase", async () => {
+    const pass = generatePassphrase();
+    expect(pass.length).toBeGreaterThanOrEqual(16);
+    const encrypted = await encryptCopyWithPassphrase(bundle, pass, 1_000);
+    expect(encrypted).not.toContain("AQ-0042");
+    expect(encrypted).not.toContain("Aquin");
+
+    const inspected = inspectCopy(encrypted);
+    expect(inspected?.kind).toBe("passphrase");
+    if (inspected?.kind !== "passphrase") throw new Error("expected passphrase copy");
+
+    expect(await decryptCopyWithPassphrase(inspected.envelope, "wrong-passphrase")).toBeNull();
+    expect(await decryptCopyWithPassphrase(inspected.envelope, pass)).toEqual(bundle);
   });
 });

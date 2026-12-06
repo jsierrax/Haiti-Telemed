@@ -5,7 +5,14 @@ import { setLang } from "../lib/lang";
 import { parseRequestCode } from "../lib/requestCode";
 import { emptyVisit } from "../lib/visitForm";
 import LedgerPanel from "./components/LedgerPanel";
-import { GROUP_FIELDS, sectionState, VisitFormFields } from "./components/VisitForm";
+import {
+  GROUP_FIELDS,
+  sectionState,
+  VisitFormFields,
+  visitFieldLabel,
+  visitProblemText,
+} from "./components/VisitForm";
+import { translateProd } from "./i18n";
 import AdminPage from "./pages/AdminPage";
 import ClinicPage from "./pages/ClinicPage";
 import ResearcherPage, { requestCodeOf } from "./pages/ResearcherPage";
@@ -171,6 +178,15 @@ describe("the clinic's form, in sections", () => {
         age: "required",
       }),
     ).toBe(2);
+  });
+
+  it("explains what is wrong with non-numeric fields like the patient's pseudonym", () => {
+    const tEn = (k: Parameters<typeof translateProd>[1], v?: Record<string, string | number>) =>
+      translateProd("en", k, v);
+    expect(visitFieldLabel("patientRef", tEn)).toBe("Patient's pseudonym");
+    expect(visitProblemText("patientRef", "invalid", tEn, "en")).toContain("patient's card");
+    expect(visitProblemText("visitDate", "invalid", tEn, "en")).toContain("YYYY-MM-DD");
+    expect(visitProblemText("localId", "tooLong", tEn, "en")).toMatch(/At most \d+ characters/);
   });
 });
 

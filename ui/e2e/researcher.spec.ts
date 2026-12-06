@@ -126,10 +126,10 @@ test.describe("the researcher's page on the devnet", () => {
       await clinic.getByRole("button", { name: "Check the visit" }).click();
       await clinic.getByRole("button", { name: "Record the visit" }).click();
       await expect(clinic.getByTestId("action-done")).toBeVisible(PROOF);
-      await clinic.getByRole("radio", { name: "File" }).check();
+      await clinic.getByRole("radio", { name: "Encrypted file" }).check();
       const [visitFile] = await Promise.all([
         clinic.waitForEvent("download"),
-        clinic.getByRole("button", { name: "Download the file" }).click(),
+        clinic.getByRole("button", { name: "Download the encrypted file" }).click(),
       ]);
 
       // The patient receives the visit by file and consents, paid by HRDF.

@@ -184,14 +184,18 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       expect(copy.visit.labs.glucose).toBe(142);
       expect(copy.visit.triage.temperatureC).toBe(36.8);
       await expect(clinic.getByRole("radio", { name: /Iagon/ })).toBeDisabled();
-      await clinic.getByRole("radio", { name: "Fichier" }).check();
+      await clinic.getByRole("radio", { name: "Fichier chiffré" }).check();
+      await clinic.getByRole("button", { name: "Générer" }).click();
       const [download] = await Promise.all([
         clinic.waitForEvent("download"),
-        clinic.getByRole("button", { name: "Télécharger le fichier" }).click(),
+        clinic.getByRole("button", { name: "Télécharger le fichier chiffré" }).click(),
       ]);
       expect(download.suggestedFilename()).toBe("visit-2026-10-30-AQ-0042.json");
       const file = readFileSync(await download.path(), "utf8");
-      expect(JSON.parse(file)).toEqual(copy);
+      const parsedFile = JSON.parse(file);
+      expect(parsedFile.type).toBe("telesphoros-visit");
+      expect(parsedFile.enc).toBe("passphrase");
+      expect(file).not.toContain("AQ-0042");
       // The visit is in the clinic's list, its copy still to give.
       await toView(clinic, "all");
       await expect(clinic.getByTestId("visit-row")).toHaveCount(1);

@@ -2,6 +2,7 @@ import { FIELDS, LIMITS } from "@telesphoros/backend/data/fields";
 import type { VisitInput } from "../../lib/api";
 import { type Problem, readValue, warningsOf } from "../../lib/visitForm";
 import { type ProdKey, useProdT } from "../i18n";
+import { parsePatientCard } from "../visitCopy";
 
 /** The visit's fields in the order of the consultation, checked as the demo checks them. */
 export const FORM_FIELDS = FIELDS.map((f) => ({ ...f }));
@@ -43,6 +44,43 @@ export function sectionState(
   return values.every((v) => v.trim() !== "") ? "done" : "toFill";
 }
 
+type Translate = (key: ProdKey, values?: Record<string, string | number>) => string;
+
+const STATIC_LABELS: Record<string, ProdKey> = {
+  patientRef: "visit.pseudonym",
+  localId: "visit.localId",
+  age: "visit.age",
+  sex: "visit.sex",
+  language: "visit.language",
+  visitDate: "visit.date",
+  ecg: "visit.ecg",
+  otoscope: "visit.otoscope",
+};
+
+/** The reader-facing label of a visit form field, for inline errors and the bottom summary. */
+export function visitFieldLabel(id: string, t: Translate): string {
+  const key = STATIC_LABELS[id];
+  if (key) return t(key);
+  const f = FORM_FIELDS.find((x) => x.key === id);
+  return f ? t(`field.${f.key}` as ProdKey) : id;
+}
+
+/** What is wrong with a visit form field, in terms specific enough to fix it. */
+export function visitProblemText(id: string, problem: Problem, t: Translate, lang: string): string {
+  const num = (n: number) =>
+    new Intl.NumberFormat(lang, { maximumFractionDigits: 2, useGrouping: false }).format(n);
+  if (id === "patientRef" && problem === "invalid") return t("problem.patientRef");
+  if (id === "visitDate" && problem === "invalid") return t("problem.date");
+  if (id === "localId" && problem === "tooLong")
+    return t("problem.maxLength", { max: LIMITS.localIdMax });
+  if ((id === "ecg" || id === "otoscope") && problem === "tooLong")
+    return t("problem.maxLength", { max: LIMITS.notesMax });
+  const f = FORM_FIELDS.find((x) => x.key === id);
+  if (f) return t(`problem.${problem}`, { min: num(f.min), max: num(f.max), decimals: f.decimals });
+  if (id === "age") return t(`problem.${problem}`, { min: 0, max: LIMITS.ageMax, decimals: 0 });
+  return t(`problem.${problem}`, { min: "", max: "", decimals: 0 });
+}
+
 type InputProps = {
   id: string;
   "aria-invalid": true | undefined;
@@ -69,17 +107,8 @@ export function VisitFormFields({
   problems: Record<string, Problem>;
   only?: FormGroup;
 }) {
-  const { t } = useProdT();
-  const { lang } = useProdT();
-  const num = (n: number) =>
-    new Intl.NumberFormat(lang, { maximumFractionDigits: 2, useGrouping: false }).format(n);
-  const problemText = (id: string, problem: Problem) => {
-    const f = FORM_FIELDS.find((x) => x.key === id);
-    if (f)
-      return t(`problem.${problem}`, { min: num(f.min), max: num(f.max), decimals: f.decimals });
-    if (id === "age") return t(`problem.${problem}`, { min: 0, max: LIMITS.ageMax, decimals: 0 });
-    return t(`problem.${problem}`, { min: "", max: "", decimals: 0 });
-  };
+  const { t, lang } = useProdT();
+  const problemText = (id: string, problem: Problem) => visitProblemText(id, problem, t, lang);
 
   const field = (
     id: string,
@@ -254,7 +283,9 @@ export function VisitReview({ input, patientRef }: { input: VisitInput; patientR
         <div>
           <dt>{t("visit.pseudonym")}</dt>
           <dd>
-            <code>{patientRef.trim().slice(0, 16)}…</code>
+            <code>
+              {(parsePatientCard(patientRef)?.patientRef ?? patientRef.trim()).slice(0, 16)}…
+            </code>
           </dd>
         </div>
         <div>

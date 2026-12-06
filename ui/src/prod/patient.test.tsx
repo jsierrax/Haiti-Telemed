@@ -10,7 +10,13 @@ import { makeProofFile, readProofFile } from "./proofFile";
 import { readSettings, type Settings } from "./settings";
 import { freshVaults } from "./testVaults";
 import { fromHex } from "./vault";
-import { encodeCopy } from "./visitCopy";
+import {
+  encodeCopy,
+  encryptCopyWithPassphrase,
+  parsePatientCard,
+  patientEncPublic,
+  sealCopy,
+} from "./visitCopy";
 
 const result = readSettings({
   VITE_CONTRACT_ADDRESS: "ab".repeat(32),
@@ -99,7 +105,7 @@ describe("the patient's page", () => {
     await screen.findByLabelText("The clinic's ID");
     expect(screen.queryByTestId("patient-ref")).toBeNull();
     const ref = await cardFor("09".repeat(32));
-    expect(ref).toMatch(/^[0-9a-f]{64}$/);
+    expect(ref).toMatch(/^tpc1\.[0-9a-f]{64}\.[0-9a-f]{64}$/);
     expect(screen.getByRole("img", { name: "QR code of my pseudonym" })).toBeTruthy();
     // Another clinic sees another pseudonym.
     expect(await cardFor("0a".repeat(32))).not.toBe(ref);
@@ -115,7 +121,9 @@ describe("the patient's page", () => {
     window.location.hash = "#/patient/card";
     render(<PatientPage settings={settings} />);
     // The copy below was recorded by the clinic whose ID is 09…09.
-    const ref = await cardFor("09".repeat(32), "L'identifiant de la clinique");
+    const cardText = await cardFor("09".repeat(32), "L'identifiant de la clinique");
+    const card = parsePatientCard(cardText);
+    if (!card?.encPub) throw new Error("expected patient card with encryption key");
     // Visits are received in their own view.
     await act(async () => {
       window.location.hash = "#/patient/visits";
@@ -128,11 +136,39 @@ describe("the patient's page", () => {
       expect((await screen.findByText(expected)).getAttribute("data-testid")).toBe("received");
     };
     await open("hello", "Ce n'est pas une copie de consultation.");
+    // A copy encrypted for another patient cannot be decrypted and is refused.
+    const otherBundle = JSON.parse(copyFor("cd".repeat(32)));
+    const otherPub = Array.from(
+      patientEncPublic(new Uint8Array(32).fill(99), fromHex("09".repeat(32))),
+      (b) => b.toString(16).padStart(2, "0"),
+    ).join("");
     await open(
-      copyFor("cd".repeat(32)),
+      sealCopy(otherBundle, otherPub),
       "Cette copie est pour un autre patient : elle n'a pas été ajoutée.",
     );
-    await open(copyFor(ref), "Consultation ajoutée à cet appareil.");
+    // A copy encrypted for this patient's card decrypts automatically without a passphrase.
+    const myBundle = JSON.parse(copyFor(card.patientRef));
+    await open(sealCopy(myBundle, card.encPub), "Consultation ajoutée à cet appareil.");
+    await open(sealCopy(myBundle, card.encPub), "Cette consultation est déjà sur cet appareil.");
+
+    // A fallback passphrase-encrypted copy prompts for the passphrase before adding.
+    const locked = await encryptCopyWithPassphrase(myBundle, "secret-code-123", 1_000);
+    fireEvent.change(input, { target: { files: [new File([locked], "locked.json")] } });
+    const passInput = await screen.findByLabelText("Phrase secrète de la clinique");
+    fireEvent.change(passInput, { target: { value: "mauvaise-phrase" } });
+    fireEvent.click(screen.getByRole("button", { name: "Déchiffrer et ajouter la consultation" }));
+    expect(
+      (
+        await screen.findByText("Cette phrase secrète n'ouvre pas ce fichier de consultation.")
+      ).getAttribute("data-testid"),
+    ).toBe("received");
+    fireEvent.change(passInput, { target: { value: "secret-code-123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Déchiffrer et ajouter la consultation" }));
+    expect(
+      (await screen.findByText("Cette consultation est déjà sur cet appareil.")).getAttribute(
+        "data-testid",
+      ),
+    ).toBe("received");
     expect((await screen.findByTestId("patient-visits")).textContent).toContain(
       "2026-10-01, Satellite clinic 1 : glycémie 95 mg/dL.",
     );

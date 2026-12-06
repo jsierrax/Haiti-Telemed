@@ -170,7 +170,7 @@ test.describe("the patient's page on the devnet", () => {
       patient = p.context;
       await p.page.getByLabel("L'identifiant de la clinique").fill(clinicId);
       const patientRef = (await p.page.getByTestId("patient-ref").textContent()) ?? "";
-      expect(patientRef).toMatch(/^[0-9a-f]{64}$/);
+      expect(patientRef).toMatch(/^tpc1\.[0-9a-f]{64}\.[0-9a-f]{64}$/);
       await expect(p.page.getByText("Sans portefeuille.", { exact: false })).toBeVisible();
       await p.context.close();
       patient = null;

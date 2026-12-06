@@ -41,6 +41,8 @@ export function emptyVisit(): VisitInput {
   };
 }
 
+const CARD_RE = /^(?:tpc1\.[0-9a-fA-F]{64}\.[0-9a-fA-F]{64}|[0-9a-fA-F]{64})$/;
+
 /** Every field the clinic must correct, as field → problem. Empty when the visit can be reviewed. */
 export function checkVisit(
   input: VisitInput,
@@ -50,7 +52,7 @@ export function checkVisit(
   now = today(),
 ): Record<string, Problem> {
   const problems: Record<string, Problem> = {};
-  if (!/^[0-9a-fA-F]{64}$/.test(patientRef.trim())) {
+  if (!CARD_RE.test(patientRef.trim())) {
     problems.patientRef = patientRef.trim() === "" ? "required" : "invalid";
   }
   const id = input.patient.localId.trim();

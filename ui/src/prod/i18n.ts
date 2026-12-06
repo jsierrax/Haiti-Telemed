@@ -476,7 +476,8 @@ const en = {
   "visit.group.triage": "2. Triage",
   "visit.group.labs": "3. Labs",
   "visit.group.doctor": "4. Doctor",
-  "visit.pseudonymHint": "From the patient's card: their pseudonym doesn't reveal their name.",
+  "visit.pseudonymHint":
+    "From the patient's card (copy the card code from their page): it includes their pseudonym and encryption key without revealing their name.",
   "visit.pseudonym": "Patient's pseudonym",
   "visit.localId": "Clinic's patient ID",
   "visit.age": "Age",
@@ -508,7 +509,10 @@ const en = {
   "problem.tooManyDecimals": "Too many decimals: at most {decimals}.",
   "problem.outOfRange": "Must be between {min} and {max}.",
   "problem.tooLong": "Too long.",
+  "problem.maxLength": "At most {max} characters.",
   "problem.invalid": "Not valid.",
+  "problem.patientRef": "Paste the patient's card code (from My card on the patient's page).",
+  "problem.date": "Enter a valid date (YYYY-MM-DD).",
   "problem.future": "Can't be in the future.",
   "warn.unusual":
     "{field} is unusual (usually {min} to {max} {unit}): please check it. You can still record it.",
@@ -516,17 +520,25 @@ const en = {
 
   "copy.title": "The patient's copy",
   "copy.hint":
-    "Without it the patient can't prove anything about this visit. It is the visit in plain form, with its salt.",
+    "Without it the patient can't prove anything about this visit. It contains the full visit and its salt.",
   "copy.how": "How to hand it over",
   "copy.way.qr": "QR code, scanned by the patient's phone",
-  "copy.way.file": "File",
+  "copy.way.file": "Encrypted file",
   "copy.way.iagon": "Iagon: not available yet",
   "copy.qrLabel": "QR code of the patient's copy of the visit",
+  "copy.qrEncrypted":
+    "Encrypted for this patient only: another person scanning this QR code cannot read the visit.",
   "copy.qrWarning":
-    "The code shows the visit in plain form: let the patient scan it face to face, and never photograph or print it.",
-  "copy.fileWarning":
-    "The file is as sensitive as the medical record: give it only to the patient.",
-  "copy.download": "Download the file",
+    "Recorded without the patient's encryption key: this QR code is in plain form — let the patient scan it face to face, and never photograph or print it.",
+  "copy.fileEncrypted":
+    "Encrypted for this patient only: only their device can open this file, with no extra passphrase.",
+  "copy.filePassphraseHint":
+    "Recorded without the patient's encryption key: choose a one-time passphrase to encrypt the file, and share it with the patient separately.",
+  "copy.passphrase": "One-time passphrase",
+  "copy.generate": "Generate",
+  "copy.passphraseWeak": "Use at least {min} characters.",
+  "copy.encrypting": "Encrypting…",
+  "copy.download": "Download the encrypted file",
   "action.service": "HRDF's service couldn't pay: {detail}",
   "action.limit":
     "HRDF has paid for all the patients' actions it can today. Try again tomorrow, or choose another payer.",
@@ -573,6 +585,12 @@ const en = {
   "patient.received.known": "This visit is already on this device.",
   "patient.received.other patient": "This copy is for another patient: it wasn't added.",
   "patient.received.not a copy": "This isn't a copy of a visit.",
+  "patient.received.wrong passphrase": "That passphrase doesn't open this visit file.",
+  "patient.receive.passphraseHint":
+    "This visit file is encrypted with a one-time passphrase from the clinic.",
+  "patient.receive.passphrase": "Passphrase from the clinic",
+  "patient.receive.unlock": "Decrypt and add visit",
+  "patient.receive.unlocking": "Decrypting…",
   "patient.visits.title": "My visits",
   "patient.visits.none": "No visit on this device yet.",
   "patient.visits.item": "{date}, {clinic}: glucose {glucose} mg/dL.",
@@ -1144,7 +1162,8 @@ const fr: Record<ProdKey, string> = {
   "visit.group.triage": "2. Triage",
   "visit.group.labs": "3. Analyses",
   "visit.group.doctor": "4. Médecin",
-  "visit.pseudonymHint": "Depuis la carte du patient : son pseudonyme ne révèle pas son nom.",
+  "visit.pseudonymHint":
+    "Depuis la carte du patient (copiez le code de la carte sur sa page) : il contient son pseudonyme et sa clé de chiffrement sans révéler son nom.",
   "visit.pseudonym": "Pseudonyme du patient",
   "visit.localId": "Identifiant du patient à la clinique",
   "visit.age": "Âge",
@@ -1176,7 +1195,10 @@ const fr: Record<ProdKey, string> = {
   "problem.tooManyDecimals": "Trop de décimales : au plus {decimals}.",
   "problem.outOfRange": "Doit être entre {min} et {max}.",
   "problem.tooLong": "Trop long.",
+  "problem.maxLength": "Au plus {max} caractères.",
   "problem.invalid": "Non valide.",
+  "problem.patientRef": "Collez le code de la carte du patient (depuis Ma carte sur sa page).",
+  "problem.date": "Saisissez une date valide (AAAA-MM-JJ).",
   "problem.future": "Ne peut pas être dans le futur.",
   "warn.unusual":
     "{field} est inhabituel (habituellement de {min} à {max} {unit}) : vérifiez-le. Vous pouvez quand même l'enregistrer.",
@@ -1184,17 +1206,25 @@ const fr: Record<ProdKey, string> = {
 
   "copy.title": "La copie du patient",
   "copy.hint":
-    "Sans elle, le patient ne peut rien prouver sur cette consultation. C'est la consultation en clair, avec son sel.",
+    "Sans elle, le patient ne peut rien prouver sur cette consultation. Elle contient le dossier complet et son sel.",
   "copy.how": "Comment la remettre",
   "copy.way.qr": "Code QR, scanné par le téléphone du patient",
-  "copy.way.file": "Fichier",
+  "copy.way.file": "Fichier chiffré",
   "copy.way.iagon": "Iagon : pas encore disponible",
   "copy.qrLabel": "Code QR de la copie de la consultation du patient",
+  "copy.qrEncrypted":
+    "Chiffré pour ce patient uniquement : une autre personne qui scanne ce code QR ne peut pas lire la consultation.",
   "copy.qrWarning":
-    "Le code montre la consultation en clair : faites-le scanner par le patient en face à face, et ne le photographiez ni ne l'imprimez jamais.",
-  "copy.fileWarning":
-    "Le fichier est aussi sensible que le dossier médical : ne le donnez qu'au patient.",
-  "copy.download": "Télécharger le fichier",
+    "Enregistrée sans la clé de chiffrement du patient : ce code QR est en clair — faites-le scanner face à face, et ne le photographiez ni ne l'imprimez jamais.",
+  "copy.fileEncrypted":
+    "Chiffré pour ce patient uniquement : seul son appareil peut ouvrir ce fichier, sans phrase secrète supplémentaire.",
+  "copy.filePassphraseHint":
+    "Enregistrée sans la clé de chiffrement du patient : choisissez une phrase secrète à usage unique pour chiffrer le fichier, et transmettez-la au patient séparément.",
+  "copy.passphrase": "Phrase secrète à usage unique",
+  "copy.generate": "Générer",
+  "copy.passphraseWeak": "Utilisez au moins {min} caractères.",
+  "copy.encrypting": "Chiffrement…",
+  "copy.download": "Télécharger le fichier chiffré",
   "action.service": "Le service de HRDF n'a pas pu payer : {detail}",
   "action.limit":
     "HRDF a payé aujourd'hui toutes les actions de patients qu'il peut. Réessayez demain, ou choisissez un autre payeur.",
@@ -1245,6 +1275,13 @@ const fr: Record<ProdKey, string> = {
   "patient.received.other patient":
     "Cette copie est pour un autre patient : elle n'a pas été ajoutée.",
   "patient.received.not a copy": "Ce n'est pas une copie de consultation.",
+  "patient.received.wrong passphrase":
+    "Cette phrase secrète n'ouvre pas ce fichier de consultation.",
+  "patient.receive.passphraseHint":
+    "Ce fichier de consultation est chiffré avec une phrase secrète à usage unique donnée par la clinique.",
+  "patient.receive.passphrase": "Phrase secrète de la clinique",
+  "patient.receive.unlock": "Déchiffrer et ajouter la consultation",
+  "patient.receive.unlocking": "Déchiffrement…",
   "patient.visits.title": "Mes consultations",
   "patient.visits.none": "Aucune consultation sur cet appareil pour l'instant.",
   "patient.visits.item": "{date}, {clinic} : glycémie {glucose} mg/dL.",

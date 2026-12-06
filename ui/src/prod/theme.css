@@ -415,6 +415,25 @@ label:has(> .visually-hidden:focus-visible) {
   padding: var(--space-2) var(--space-3);
 }
 
+.fix-summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.fix-list {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+}
+
+.fix-list li + li {
+  margin-top: var(--space-1);
+}
+
+.fix-list__jump {
+  color: inherit;
+  font-weight: 500;
+}
+
 .card-box {
   display: flex;
   gap: var(--space-5);

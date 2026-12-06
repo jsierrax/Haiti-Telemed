@@ -35,11 +35,19 @@ import Timeline from "../ui/Timeline";
 import ValidationFooter from "../ui/ValidationFooter";
 import { fromHex, toHex } from "../vault";
 import { ICONS, useView, viewKey } from "../views";
-import { commitmentHex, decodeCopy } from "../visitCopy";
+import {
+  commitmentHex,
+  decryptCopyWithPassphrase,
+  inspectCopy,
+  makePatientCard,
+  openSealedCopy,
+  type PassphraseCopy,
+  patientEncPublic,
+} from "../visitCopy";
 import WalletPanel from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
 
-type Received = "added" | "known" | "other patient" | "not a copy";
+type Received = "added" | "known" | "other patient" | "not a copy" | "wrong passphrase";
 
 /**
  * The patient's page, which needs no wallet: their card, their visits, their consents, and
@@ -68,6 +76,9 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   const [scanning, setScanning] = useState<"clinic" | "visit" | "request" | null>(null);
   const [cardClinic, setCardClinic] = useState("");
   const [received, setReceived] = useState<Received | null>(null);
+  const [pendingCopy, setPendingCopy] = useState<PassphraseCopy | null>(null);
+  const [copyPassphrase, setCopyPassphrase] = useState("");
+  const [unlockingCopy, setUnlockingCopy] = useState(false);
   const [code, setCode] = useState("");
   const [visitId, setVisitId] = useState<string | null>(null);
 
@@ -76,18 +87,21 @@ export default function PatientPage({ settings }: { settings: Settings }) {
     if (secret === null) void setSecret(crypto.getRandomValues(new Uint8Array(32)));
   }, [secret, setSecret]);
 
-  // Each clinic sees a different pseudonym: the card shows the one for the clinic entered.
+  // Each clinic sees a different pseudonym and per-clinic encryption key: unlinkable across clinics.
   const clinicIdHex = cardClinic.trim().toLowerCase();
   const clinicValid = /^[0-9a-f]{64}$/.test(clinicIdHex);
-  const patientRef =
-    secret && clinicValid ? toHex(pureCircuits.patientRef(secret, fromHex(clinicIdHex))) : null;
+  const patientCard =
+    secret && clinicValid
+      ? (() => {
+          const clinicBytes = fromHex(clinicIdHex);
+          const ref = toHex(pureCircuits.patientRef(secret, clinicBytes));
+          return makePatientCard(ref, patientEncPublic(secret, clinicBytes));
+        })()
+      : null;
   const clinicRegistered =
     clinicValid && !!ledger?.registered.member(pureCircuits.registeredTag(fromHex(clinicIdHex)));
 
-  const receive = async (text: string) => {
-    setScanning(null);
-    const bundle = decodeCopy(text.trim());
-    if (!bundle) return setReceived("not a copy");
+  const acceptBundle = async (bundle: VisitBundle) => {
     // A copy is this patient's if its pseudonym is theirs at the clinic that recorded it.
     const mine = secret && toHex(pureCircuits.patientRef(secret, fromHex(bundle.clinicId)));
     if (bundle.patientRef !== mine) return setReceived("other patient");
@@ -95,6 +109,43 @@ export default function PatientPage({ settings }: { settings: Settings }) {
     if ((visits ?? []).some((v) => commitmentHex(v) === id)) return setReceived("known");
     await setVisits([...(visits ?? []), bundle]);
     setReceived("added");
+  };
+
+  const receive = async (text: string) => {
+    setScanning(null);
+    setPendingCopy(null);
+    setCopyPassphrase("");
+    const inspected = inspectCopy(text.trim());
+    if (!inspected) return setReceived("not a copy");
+    if (inspected.kind === "plain") {
+      await acceptBundle(inspected.bundle);
+      return;
+    }
+    if (inspected.kind === "sealed") {
+      const bundle = secret ? openSealedCopy(inspected.envelope, secret) : null;
+      if (!bundle) return setReceived("other patient");
+      await acceptBundle(bundle);
+      return;
+    }
+    setReceived(null);
+    setPendingCopy(inspected.envelope);
+  };
+
+  const unlockPendingCopy = async () => {
+    if (!pendingCopy) return;
+    setUnlockingCopy(true);
+    try {
+      const bundle = await decryptCopyWithPassphrase(pendingCopy, copyPassphrase.trim());
+      if (!bundle) {
+        setReceived("wrong passphrase");
+        return;
+      }
+      setPendingCopy(null);
+      setCopyPassphrase("");
+      await acceptBundle(bundle);
+    } finally {
+      setUnlockingCopy(false);
+    }
   };
 
   const openFile = async (file: File | undefined) => {
@@ -289,9 +340,9 @@ export default function PatientPage({ settings }: { settings: Settings }) {
             {t("patient.card.notRegistered")}
           </p>
         )}
-        {patientRef && (
+        {patientCard && (
           <QrTile
-            value={patientRef}
+            value={patientCard}
             label={t("patient.card.qrLabel")}
             caption={t("patient.card.hint")}
             textTestId="patient-ref"
@@ -320,10 +371,43 @@ export default function PatientPage({ settings }: { settings: Settings }) {
                   type="file"
                   accept="application/json,.json"
                   className="visually-hidden"
-                  onChange={(e) => void openFile(e.target.files?.[0])}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    void openFile(file);
+                  }}
                 />
               </label>
             </p>
+          )}
+          {pendingCopy && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void unlockPendingCopy();
+              }}
+            >
+              <p className="hint">{t("patient.receive.passphraseHint")}</p>
+              <div className="field">
+                <label htmlFor="receive-passphrase">{t("patient.receive.passphrase")}</label>
+                <input
+                  id="receive-passphrase"
+                  className="input--wide"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={copyPassphrase}
+                  onChange={(e) => setCopyPassphrase(e.target.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                className="bracketed"
+                disabled={unlockingCopy || copyPassphrase.trim() === ""}
+              >
+                {unlockingCopy ? t("patient.receive.unlocking") : t("patient.receive.unlock")}
+              </button>
+            </form>
           )}
           {received && (
             <p
