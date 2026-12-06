@@ -478,6 +478,14 @@ const en = {
   "visit.group.doctor": "4. Doctor",
   "visit.pseudonymHint":
     "From the patient's card (copy the card code from their page): it includes their pseudonym and encryption key without revealing their name.",
+  "visit.returningToday":
+    "Returning patient (seen earlier today): patient details filled from the last visit. Please re-check vitals in Triage.",
+  "visit.returning":
+    "Returning patient (last visit {date}): patient details filled from the last visit.",
+  "visit.reuseDetails": "Fill details from last visit",
+  "visit.reuseLabsHint":
+    "Labs were already recorded for this patient earlier today. You can copy them and update any re-tested value (such as glucose).",
+  "visit.reuseLabs": "Copy today's labs",
   "visit.pseudonym": "Patient's pseudonym",
   "visit.localId": "Clinic's patient ID",
   "visit.age": "Age",
@@ -1164,6 +1172,14 @@ const fr: Record<ProdKey, string> = {
   "visit.group.doctor": "4. Médecin",
   "visit.pseudonymHint":
     "Depuis la carte du patient (copiez le code de la carte sur sa page) : il contient son pseudonyme et sa clé de chiffrement sans révéler son nom.",
+  "visit.returningToday":
+    "Patient déjà venu (vu plus tôt aujourd'hui) : informations reprises de la dernière consultation. Veuillez revérifier les constantes au Triage.",
+  "visit.returning":
+    "Patient déjà venu (dernière consultation le {date}) : informations reprises de la dernière consultation.",
+  "visit.reuseDetails": "Reprendre les informations de la dernière consultation",
+  "visit.reuseLabsHint":
+    "Des analyses ont déjà été enregistrées pour ce patient plus tôt aujourd'hui. Vous pouvez les reprendre et modifier toute valeur refaite (comme la glycémie).",
+  "visit.reuseLabs": "Reprendre les analyses d'aujourd'hui",
   "visit.pseudonym": "Pseudonyme du patient",
   "visit.localId": "Identifiant du patient à la clinique",
   "visit.age": "Âge",

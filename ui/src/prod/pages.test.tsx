@@ -1,4 +1,6 @@
 import "fake-indexeddb/auto";
+import { visitFromInput } from "@telesphoros/backend/data/entry";
+import { newBundle } from "@telesphoros/backend/storage/bundle";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLang } from "../lib/lang";
@@ -7,6 +9,8 @@ import { emptyVisit } from "../lib/visitForm";
 import LedgerPanel from "./components/LedgerPanel";
 import {
   GROUP_FIELDS,
+  labValuesOf,
+  latestVisitFor,
   sectionState,
   VisitFormFields,
   visitFieldLabel,
@@ -187,6 +191,49 @@ describe("the clinic's form, in sections", () => {
     expect(visitProblemText("patientRef", "invalid", tEn, "en")).toContain("patient's card");
     expect(visitProblemText("visitDate", "invalid", tEn, "en")).toContain("YYYY-MM-DD");
     expect(visitProblemText("localId", "tooLong", tEn, "en")).toMatch(/At most \d+ characters/);
+  });
+
+  it("finds a returning patient's latest visit and copies only labs, not triage vitals", () => {
+    const make = (date: string, glucose: string) =>
+      newBundle(
+        visitFromInput(
+          {
+            patient: { localId: "AQ-09", age: "34", sex: "F", language: "ht" },
+            visitDate: date,
+            values: {
+              heartRate: "80",
+              oxygen: "98",
+              respiratoryRate: "16",
+              systolic: "120",
+              diastolic: "78",
+              temperatureC: "36.7",
+              bmi: "24.1",
+              hematocrit: "40.2",
+              glucose,
+              hdl: "50",
+              ldl: "110",
+              hemoglobin: "13.4",
+              creatinine: "0.85",
+            },
+            notes: { ecg: "", otoscope: "" },
+          },
+          "Aquin Community Hospital",
+          new Date("2026-12-06"),
+        ),
+        new Uint8Array(32).fill(1),
+        new Uint8Array(32).fill(2),
+        (n) => new Uint8Array(n).fill(3),
+      );
+    const earlier = make("2026-12-05", "110");
+    const todayB = make("2026-12-06", "148");
+    const card = `tpc1.${"02".repeat(32)}.${"09".repeat(32)}`;
+    expect(latestVisitFor([earlier, todayB], card)?.visit.labs.glucose).toBe(148);
+    expect(latestVisitFor([earlier, todayB], card, "2026-12-06")?.visit.labs.glucose).toBe(148);
+    expect(latestVisitFor([earlier], card, "2026-12-06")).toBeNull();
+    const labs = labValuesOf(todayB);
+    expect(Object.keys(labs).sort()).toEqual([...GROUP_FIELDS.labs].sort());
+    expect(labs.glucose).toBe("148");
+    expect(labs.heartRate).toBeUndefined();
   });
 });
 

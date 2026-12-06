@@ -1,4 +1,5 @@
 import { FIELDS, LIMITS } from "@telesphoros/backend/data/fields";
+import type { VisitBundle } from "@telesphoros/backend/storage/bundle";
 import type { VisitInput } from "../../lib/api";
 import { type Problem, readValue, warningsOf } from "../../lib/visitForm";
 import { type ProdKey, useProdT } from "../i18n";
@@ -22,6 +23,33 @@ export const GROUP_FIELDS: Record<FormGroup, readonly string[]> = {
   labs: FORM_FIELDS.filter((f) => f.group === "labs").map((f) => f.key),
   doctor: ["ecg", "otoscope"],
 };
+
+/** The most recent visit recorded by this clinic for the patient named on `rawCard`, or null. */
+export function latestVisitFor(
+  visits: readonly VisitBundle[],
+  rawCard: string,
+  onlyDate?: string,
+): VisitBundle | null {
+  const card = parsePatientCard(rawCard);
+  if (!card) return null;
+  for (let i = visits.length - 1; i >= 0; i--) {
+    const v = visits[i];
+    if (v && v.patientRef === card.patientRef && (!onlyDate || v.visit.visitDate === onlyDate)) {
+      return v;
+    }
+  }
+  return null;
+}
+
+/** The 6 lab values of a previous visit as form strings (never copies triage vitals). */
+export function labValuesOf(bundle: VisitBundle): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of GROUP_FIELDS.labs) {
+    const val = bundle.visit.labs[key as keyof VisitBundle["visit"]["labs"]];
+    if (val !== undefined) out[key] = String(val);
+  }
+  return out;
+}
 
 /**
  * Where a section stands: the number of its fields to correct, once checked, otherwise whether it

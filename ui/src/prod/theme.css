@@ -403,6 +403,18 @@ label:has(> .visually-hidden:focus-visible) {
   max-width: 70ch;
 }
 
+.notice--form {
+  margin: 0 0 var(--space-3);
+}
+
+.notice--form p {
+  margin: 0;
+}
+
+.notice--form button {
+  margin-top: var(--space-2);
+}
+
 .status {
   font-size: var(--text-sm);
   color: var(--muted);

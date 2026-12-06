@@ -16,6 +16,8 @@ import {
   FORM_FIELDS,
   FORM_LIMITS,
   type FormGroup,
+  labValuesOf,
+  latestVisitFor,
   sectionState,
   VisitFormFields,
   VisitReview,
@@ -109,6 +111,24 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const view = useView("clinic");
   const [selected, setSelected] = useState<string | null>(null);
 
+  const lastVisit = latestVisitFor(visits ?? [], patientRef);
+  const todayVisit = latestVisitFor(visits ?? [], patientRef, today());
+
+  const patientDetailsFrom = (prev: VisitBundle): VisitInput["patient"] => ({
+    localId: prev.visit.patient.syntheticId,
+    age: String(prev.visit.patient.age),
+    sex: prev.visit.patient.sex,
+    language: prev.visit.patient.language,
+  });
+
+  const applyPatientDetails = (prev: VisitBundle) => {
+    setInput((v) => ({ ...v, patient: patientDetailsFrom(prev) }));
+  };
+
+  const applyTodayLabs = (prev: VisitBundle) => {
+    setInput((v) => ({ ...v, values: { ...v.values, ...labValuesOf(prev) } }));
+  };
+
   // A change to the form after the check goes back to the form: the review must show what is recorded.
   // Once checked, keep the error list in sync as each field is corrected.
   const setInput = (f: (v: VisitInput) => VisitInput) => {
@@ -121,7 +141,19 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   };
   const setPatientRef = (v: string) => {
     setPatientRefState(v);
-    if (checked) setProblems(checkVisit(input, v, FORM_FIELDS, FORM_LIMITS));
+    const prev = latestVisitFor(visits ?? [], v);
+    let nextInput = input;
+    if (
+      prev &&
+      input.patient.localId === "" &&
+      input.patient.age === "" &&
+      input.patient.sex === "" &&
+      input.patient.language === ""
+    ) {
+      nextInput = { ...input, patient: patientDetailsFrom(prev) };
+      setInputState(nextInput);
+    }
+    if (checked) setProblems(checkVisit(nextInput, v, FORM_FIELDS, FORM_LIMITS));
     if (stage === "review") setStage("form");
   };
 
@@ -506,6 +538,43 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
             >
               {(["patient", "triage", "labs", "doctor"] as const).map((group) => (
                 <FormSection key={group} title={t(`visit.group.${group}`)} pill={pillOf(group)}>
+                  {group === "patient" && lastVisit && (
+                    <div
+                      className="notice notice--form"
+                      role="status"
+                      data-testid="returning-patient"
+                    >
+                      <p>
+                        {lastVisit.visit.visitDate === today()
+                          ? t("visit.returningToday")
+                          : t("visit.returning", { date: lastVisit.visit.visitDate })}
+                      </p>
+                      {(input.patient.localId !== lastVisit.visit.patient.syntheticId ||
+                        input.patient.age !== String(lastVisit.visit.patient.age) ||
+                        input.patient.sex !== lastVisit.visit.patient.sex ||
+                        input.patient.language !== lastVisit.visit.patient.language) && (
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() => applyPatientDetails(lastVisit)}
+                        >
+                          {t("visit.reuseDetails")}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {group === "labs" && todayVisit && (
+                    <div className="notice notice--form" role="status" data-testid="reuse-labs">
+                      <p>{t("visit.reuseLabsHint")}</p>
+                      <button
+                        type="button"
+                        className="bracketed"
+                        onClick={() => applyTodayLabs(todayVisit)}
+                      >
+                        {t("visit.reuseLabs")}
+                      </button>
+                    </div>
+                  )}
                   <VisitFormFields
                     only={group}
                     input={input}
