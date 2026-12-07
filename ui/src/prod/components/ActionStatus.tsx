@@ -14,6 +14,10 @@ const KNOWN_REFUSALS = new Set([
   "request already answered",
   "answers for this study must use the same visit",
   "no visit on this device",
+  "not an approved researcher",
+  "researcher already approved",
+  "request already opened",
+  "no request from an approved researcher",
   "the record does not match a recorded visit",
 ]);
 

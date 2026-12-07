@@ -185,9 +185,13 @@ describe("the patient's page", () => {
     await screen.findByLabelText("Request code");
     fireEvent.change(screen.getByLabelText("Request code"), { target: { value: code } });
     expect(screen.getByTestId("asked").textContent).toContain("FIU diabetes 2026");
-    // The footer says what is missing; the button waits for a visit.
+    // The footer says what is missing; an inline consent option is offered right on the page.
     expect(
       screen.getByText(/You haven't consented to this study/).closest("[role=status]"),
+    ).toBeTruthy();
+    const inlineConsent = screen.getByTestId("inline-consent");
+    expect(
+      within(inlineConsent).getByRole("button", { name: "Consent to FIU diabetes 2026" }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Answer/ }).hasAttribute("disabled")).toBe(true);
     // HRDF is suggested; the patient's own wallet comes with its warning.
@@ -195,6 +199,8 @@ describe("the patient's page", () => {
     const answerRegion = screen.getByRole("region", { name: "Answer a researcher" });
     const answerPayer = within(answerRegion).getByRole("group", { name: "Who pays the fee?" });
     expect(screen.queryByTestId("own-wallet-warning")).toBeNull();
+    fireEvent.click(within(answerPayer).getByRole("radio", { name: "The researcher" }));
+    expect(inlineConsent.textContent).toContain("consent is paid by HRDF's service");
     fireEvent.click(within(answerPayer).getByRole("radio", { name: "My own wallet" }));
     expect(screen.getByTestId("own-wallet-warning").textContent).toContain(
       "links your pseudonyms across studies",

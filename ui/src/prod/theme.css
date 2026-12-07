@@ -411,6 +411,10 @@ label:has(> .visually-hidden:focus-visible) {
   margin: 0;
 }
 
+.notice--form p + p {
+  margin-top: var(--space-1);
+}
+
 .notice--form button {
   margin-top: var(--space-2);
 }

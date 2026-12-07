@@ -59,18 +59,24 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   const { t, lang } = useProdT();
   const connection = useSyncExternalStore(subscribeConnection, currentConnection);
   const readUrl = readUrlOf(settings, connection);
-  const { ledger, error: readError, refresh } = useLedger(readUrl, settings.contractAddress);
+  const {
+    ledger,
+    error: readError,
+    refresh,
+    setLedger,
+  } = useLedger(readUrl, settings.contractAddress);
   const [secret, setSecret] = useVaultEntry<Uint8Array>("patient/secret");
   const [visits, setVisits] = useVaultEntry<VisitBundle[]>("patient/visits");
   const [prover, setProver] = useState<Prover>(defaultProver(settings.provers));
   const consentPayers = payersFor(settings.payers, false);
   const answerPayers = payersFor(settings.payers, true);
   const [consentPayer, setConsentPayer] = useState<Payer>(defaultPayer(consentPayers));
+  const [consentUsedPayer, setConsentUsedPayer] = useState<Payer>(defaultPayer(consentPayers));
   const [answerPayer, setAnswerPayer] = useState<Payer>(defaultPayer(answerPayers));
   const consent = useAction("patient");
   const answer = useAction("patient");
   const history = useHistory("patient");
-  const [last, setLast] = useState<"consent" | "answer" | null>(null);
+  const [last, setLast] = useState<"consent" | "inline-consent" | "answer" | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const [scanning, setScanning] = useState<"clinic" | "visit" | "request" | null>(null);
@@ -155,8 +161,13 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   const needsWallet = (p: Payer) => (p === "own" || prover === "wallet") && !connection;
   const ctx = (payer: Payer) => (readUrl ? { settings, connection, prover, readUrl, payer } : null);
 
-  const toggleConsent = async (study: Uint8Array, active: boolean) => {
-    const c = ctx(consentPayer);
+  const toggleConsent = async (
+    study: Uint8Array,
+    active: boolean,
+    payer: Payer = consentPayer,
+    source: "consent" | "inline-consent" = "consent",
+  ) => {
+    const c = ctx(payer);
     if (!secret || !c) return;
     const tag = pureCircuits.consentTag(secret, study);
     const request: ActionRequest = {
@@ -166,22 +177,33 @@ export default function PatientPage({ settings }: { settings: Settings }) {
       landing: { kind: "consent", tag: toHex(tag), present: !active },
       subject: studyNameOf(study),
     };
-    setLast("consent");
+    setConsentUsedPayer(payer);
+    setLast(source);
     setSheetOpen(true);
     const done = await consent.run(request, c);
     setSheetOpen(false);
-    if (done) refresh();
+    if (done) {
+      if (done.ledger) setLedger(done.ledger);
+      refresh();
+    }
   };
 
   const request = parseRequestCode(code);
   const askedStudy = request ? fromHex(request.study) : null;
   const asked =
     askedStudy && ledger?.studies.member(askedStudy) ? ledger.studies.lookup(askedStudy) : null;
+  const requestOnLedger = !!(
+    request &&
+    askedStudy &&
+    ledger?.requests.member(pureCircuits.requestKey(fromHex(request.requestSecret), askedStudy))
+  );
   const hasConsent = !!(
     secret &&
     askedStudy &&
     ledger?.consents.member(pureCircuits.consentTag(secret, askedStudy))
   );
+  const inlineConsentPayer: Payer =
+    answerPayer === "researcher" ? defaultPayer(consentPayers) : answerPayer;
   const myVisits = visits ?? [];
   // Once the patient answered for the study, every answer for it must use the same visit.
   const pinned =
@@ -210,13 +232,17 @@ export default function PatientPage({ settings }: { settings: Settings }) {
     if (done?.proofFile) {
       downloadText(JSON.stringify(done.proofFile), `answer-${request.study.slice(0, 8)}.json`);
     }
-    if (done) refresh();
+    if (done) {
+      if (done.ledger) setLedger(done.ledger);
+      refresh();
+    }
   };
 
   const studies = ledger ? [...ledger.studies] : [];
-  const current = last === "consent" ? consent : last === "answer" ? answer : null;
+  const current =
+    last === "consent" || last === "inline-consent" ? consent : last === "answer" ? answer : null;
   const steps = current
-    ? stepsOf(current, { prover, payer: last === "consent" ? consentPayer : answerPayer }, t)
+    ? stepsOf(current, { prover, payer: last === "answer" ? answerPayer : consentUsedPayer }, t)
     : null;
   const busy = consent.busy || answer.busy;
   const view = useView("patient");
@@ -265,7 +291,8 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   // slides up from the bottom, so the stages stay in view during a long proof.
   const panel =
     steps &&
-    ((view === "consents" && last === "consent") || (view === "requests" && last === "answer")) ? (
+    ((view === "consents" && last === "consent") ||
+      (view === "requests" && (last === "answer" || last === "inline-consent"))) ? (
       <aside
         className={`detail-panel workspace__result sheet${sheetOpen ? "" : " sheet--closed"}`}
         aria-label={t("steps.label")}
@@ -596,7 +623,41 @@ export default function PatientPage({ settings }: { settings: Settings }) {
                 {answerPayer === "researcher" && (
                   <p className="hint">{t("payer.researcher.how")}</p>
                 )}
-                {needsWallet(answerPayer) && <WalletPanel networkId={settings.networkId} />}
+                {(needsWallet(answerPayer) ||
+                  (!hasConsent &&
+                    (!ledger || Boolean(asked)) &&
+                    needsWallet(inlineConsentPayer))) && (
+                  <WalletPanel networkId={settings.networkId} />
+                )}
+                {!hasConsent && (!ledger || Boolean(asked)) && (
+                  <div className="notice notice--form" role="note" data-testid="inline-consent">
+                    <p>{t("patient.answer.consentPrompt", { study: studyNameOf(askedStudy) })}</p>
+                    {answerPayer === "researcher" && (
+                      <p className="hint">
+                        {t(
+                          inlineConsentPayer === "hrdf"
+                            ? "patient.answer.consentPayerHrdf"
+                            : "patient.answer.consentPayerOwn",
+                        )}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="button button--primary"
+                      disabled={busy || !asked || needsWallet(inlineConsentPayer)}
+                      onClick={() =>
+                        void toggleConsent(askedStudy, false, inlineConsentPayer, "inline-consent")
+                      }
+                    >
+                      {t("patient.answer.consentAction", { study: studyNameOf(askedStudy) })}
+                    </button>
+                  </div>
+                )}
+                {ledger && !requestOnLedger && (
+                  <p className="notice" role="note" data-testid="request-not-on-ledger">
+                    {t("patient.answer.requestNotOnLedger")}
+                  </p>
+                )}
                 <ValidationFooter
                   ok={hasConsent && myVisits.length > 0}
                   text={
@@ -632,7 +693,11 @@ export default function PatientPage({ settings }: { settings: Settings }) {
                 )}
               </>
             )}
-            <ActionStatus {...answer} network={settings.networkId} />
+            {last === "inline-consent" ? (
+              <ActionStatus {...consent} network={settings.networkId} />
+            ) : (
+              <ActionStatus {...answer} network={settings.networkId} />
+            )}
           </section>
         )}
       </ViewLayout>
@@ -647,9 +712,11 @@ export default function PatientPage({ settings }: { settings: Settings }) {
             e,
             t,
             (entry) => {
-              const c = ctx(entry.payer ?? "hrdf");
+              const payer = entry.payer ?? "hrdf";
+              const c = ctx(payer);
               if (!c) return;
               const runner = entry.circuit === "proveEligibility" ? answer : consent;
+              if (entry.circuit !== "proveEligibility") setConsentUsedPayer(payer);
               setLast(entry.circuit === "proveEligibility" ? "answer" : "consent");
               setSheetOpen(true);
               void runner.retry(entry, c).then(() => {

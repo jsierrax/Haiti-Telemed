@@ -626,6 +626,15 @@ const en = {
   "patient.answer.learns":
     "What the researcher learns: only yes or no, whether your visit meets the rule. Not your name, your values, or your clinic.",
   "patient.answer.needConsent": "You haven't consented to this study: the answer will be refused.",
+  "patient.answer.consentPrompt":
+    "You haven't consented to {study} yet. Agreeing puts a pseudonym for this study only on the ledger; you can withdraw at any time in Consents.",
+  "patient.answer.consentAction": "Consent to {study}",
+  "patient.answer.consentPayerHrdf":
+    "The researcher pays for answers only: consent is paid by HRDF's service.",
+  "patient.answer.consentPayerOwn":
+    "The researcher pays for answers only: consent is paid by your own wallet.",
+  "patient.answer.requestNotOnLedger":
+    "This request isn't on the ledger yet. Ask the researcher to make sure it finished opening, or check that you copied the full code.",
   "patient.answer.needVisit": "Receive a visit first.",
   "patient.answer.whichVisit": "Which visit to use?",
   "patient.answer.visitOn": "{date}, {clinic}",
@@ -1330,6 +1339,15 @@ const fr: Record<ProdKey, string> = {
   "patient.answer.learns":
     "Ce que le chercheur apprend : seulement oui ou non, si votre consultation respecte la règle. Ni votre nom, ni vos valeurs, ni votre clinique.",
   "patient.answer.needConsent": "Vous n'avez pas consenti à cette étude : la réponse sera refusée.",
+  "patient.answer.consentPrompt":
+    "Vous n'avez pas encore consenti à {study}. Accepter place un pseudonyme pour cette étude seulement dans le registre ; vous pouvez le retirer à tout moment dans Consentements.",
+  "patient.answer.consentAction": "Consentir à {study}",
+  "patient.answer.consentPayerHrdf":
+    "Le chercheur paie uniquement les réponses : le consentement est payé par le service de HRDF.",
+  "patient.answer.consentPayerOwn":
+    "Le chercheur paie uniquement les réponses : le consentement est payé par votre propre portefeuille.",
+  "patient.answer.requestNotOnLedger":
+    "Cette demande n'est pas encore dans le registre. Demandez au chercheur de vérifier qu'elle est bien ouverte, ou vérifiez que vous avez copié tout le code.",
   "patient.answer.needVisit": "Recevez d'abord une consultation.",
   "patient.answer.whichVisit": "Quelle consultation utiliser ?",
   "patient.answer.visitOn": "{date}, {clinic}",
