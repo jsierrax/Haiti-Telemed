@@ -106,7 +106,9 @@ export default function WalletPanel({ networkId }: { networkId: string }) {
       {connection ? (
         <>
           <p>
-            {t("wallet.connected")} <strong>{connection.wallet.name}</strong>{" "}
+            {t("wallet.connected")} <strong>{connection.wallet.name}</strong>
+          </p>
+          <div className="actions-row">
             <button
               type="button"
               className="bracketed"
@@ -114,11 +116,11 @@ export default function WalletPanel({ networkId }: { networkId: string }) {
               onClick={() => void connect(connection.wallet.key)}
             >
               {busy ? t("wallet.connecting") : t("wallet.reconnect")}
-            </button>{" "}
+            </button>
             <button type="button" className="bracketed" onClick={() => setConnection(null)}>
               {t("wallet.forget")}
             </button>
-          </p>
+          </div>
           <p className="hint">{t("wallet.forgetHint")}</p>
           <details className="wallet-details" data-testid="wallet-details">
             <summary>{t("wallet.details")}</summary>
