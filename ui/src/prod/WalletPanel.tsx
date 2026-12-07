@@ -14,6 +14,62 @@ import {
   walletsSnapshot,
 } from "./wallet";
 
+/** Reconnects the current (or last-picked) wallet without leaving the page or losing a form. */
+export function ReconnectWalletButton({
+  networkId,
+  className = "bracketed",
+  onReconnected,
+}: {
+  networkId: string;
+  className?: string;
+  onReconnected?: () => void;
+}) {
+  const { t } = useProdT();
+  useSyncExternalStore(subscribeWallets, walletsSnapshot);
+  const connection = useSyncExternalStore(subscribeConnection, currentConnection);
+  const [busy, setBusy] = useState(false);
+  const [reconnected, setReconnected] = useState(false);
+  const [error, setError] = useState<WalletError | null>(null);
+  const found = wallets();
+  const target = connection?.wallet.key ?? pickedWallet(found)?.key ?? null;
+  if (!target) return null;
+
+  const reconnect = async () => {
+    setBusy(true);
+    setError(null);
+    setReconnected(false);
+    try {
+      setConnection(await connectWallet(target, networkId));
+      setReconnected(true);
+      onReconnected?.();
+    } catch (err) {
+      setError(toWalletError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <button type="button" className={className} disabled={busy} onClick={() => void reconnect()}>
+        {busy ? t("wallet.connecting") : t("wallet.reconnect")}
+      </button>
+      {reconnected && (
+        <span className="status" role="status">
+          {" "}
+          {t("wallet.reconnected")}
+        </span>
+      )}
+      {error && (
+        <span className="status status--error" role="alert">
+          {" "}
+          {t(`wallet.problem.${error.problem}`, { detail: error.detail, network: networkId })}
+        </span>
+      )}
+    </>
+  );
+}
+
 /**
  * The wallet in this browser: connect it on the page's network, see its addresses, or forget it.
  * One Connect button; with several wallets in the browser, a list picks which one it connects.
@@ -51,6 +107,14 @@ export default function WalletPanel({ networkId }: { networkId: string }) {
         <>
           <p>
             {t("wallet.connected")} <strong>{connection.wallet.name}</strong>{" "}
+            <button
+              type="button"
+              className="bracketed"
+              disabled={busy}
+              onClick={() => void connect(connection.wallet.key)}
+            >
+              {busy ? t("wallet.connecting") : t("wallet.reconnect")}
+            </button>{" "}
             <button type="button" className="bracketed" onClick={() => setConnection(null)}>
               {t("wallet.forget")}
             </button>

@@ -427,6 +427,14 @@ label:has(> .visually-hidden:focus-visible) {
   padding: var(--space-2) var(--space-3);
 }
 
+.status__line {
+  margin: 0;
+}
+
+.status--error .actions-row {
+  margin-top: var(--space-2);
+}
+
 .fix-summary {
   margin: 0;
   font-weight: 600;

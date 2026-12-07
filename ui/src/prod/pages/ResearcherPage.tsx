@@ -37,7 +37,7 @@ import Timeline from "../ui/Timeline";
 import ValidationFooter from "../ui/ValidationFooter";
 import { fromHex, toHex } from "../vault";
 import { ICONS, useView, viewKey } from "../views";
-import WalletPanel from "../WalletPanel";
+import WalletPanel, { ReconnectWalletButton } from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
 
 /** A request this researcher made, kept in its vault: only the hash of the secret is ever public. */
@@ -487,6 +487,9 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
             label: t("wallet.title"),
             value: connection ? shortAddress(connection.addresses.unshielded) : "—",
             mono: true,
+            action: connection ? (
+              <ReconnectWalletButton networkId={settings.networkId} className="link-button" />
+            ) : undefined,
           },
           {
             label: t("researcher.status"),

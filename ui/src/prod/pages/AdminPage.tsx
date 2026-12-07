@@ -30,7 +30,7 @@ import Timeline from "../ui/Timeline";
 import ValidationFooter from "../ui/ValidationFooter";
 import { fromHex, toHex } from "../vault";
 import { ICONS, useView, viewKey } from "../views";
-import WalletPanel from "../WalletPanel";
+import WalletPanel, { ReconnectWalletButton } from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
 
 /**
@@ -489,6 +489,9 @@ export default function AdminPage({ settings }: { settings: Settings }) {
                 label: t("wallet.title"),
                 value: shortAddress(connection.addresses.unshielded),
                 mono: true,
+                action: (
+                  <ReconnectWalletButton networkId={settings.networkId} className="link-button" />
+                ),
               },
               {
                 label: t("admin.secret.short"),
@@ -538,6 +541,9 @@ export default function AdminPage({ settings }: { settings: Settings }) {
                 label: t("wallet.title"),
                 value: shortAddress(connection.addresses.unshielded),
                 mono: true,
+                action: (
+                  <ReconnectWalletButton networkId={settings.networkId} className="link-button" />
+                ),
               },
               {
                 label: t("admin.secret.short"),

@@ -69,8 +69,9 @@ describe("production page", () => {
     expect(await screen.findByText(/No Midnight wallet in this browser/)).toBeTruthy();
   });
 
-  it("connects a wallet and keeps its addresses folded until opened", async () => {
-    installWallet();
+  it("connects a wallet, reconnects it, and keeps its addresses folded until opened", async () => {
+    const wallet = installWallet();
+    const connectSpy = vi.spyOn(wallet, "connect");
     render(<ProdApp settings={settings} />);
     fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
     const details = await screen.findByTestId("wallet-details");
@@ -79,6 +80,9 @@ describe("production page", () => {
       "mn_addr_undeployed1xyz",
     );
     expect(within(details).getByText("http://127.0.0.1:8088/api/v4/graphql")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    await screen.findByRole("button", { name: "Reconnect" });
+    expect(connectSpy).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole("button", { name: "Forget the connection" }));
     expect(await screen.findByRole("button", { name: "Connect" })).toBeTruthy();
   });

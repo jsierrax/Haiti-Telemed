@@ -1,5 +1,6 @@
 import type { ActionFailure, ActionResult, Stage } from "../action";
 import { type ProdKey, useProdT } from "../i18n";
+import { ReconnectWalletButton } from "../WalletPanel";
 
 const KNOWN_REFUSALS = new Set([
   "not the administrator",
@@ -58,9 +59,14 @@ export default function ActionStatus({
   }
   if (failure) {
     return (
-      <p className="status status--error" role="alert">
-        {failureText(failure, network)}
-      </p>
+      <div className="status status--error" role="alert">
+        <p className="status__line">{failureText(failure, network)}</p>
+        {failure.kind === "wallet" && (
+          <p className="actions-row">
+            <ReconnectWalletButton networkId={network} />
+          </p>
+        )}
+      </div>
     );
   }
   if (result?.proofFile) {

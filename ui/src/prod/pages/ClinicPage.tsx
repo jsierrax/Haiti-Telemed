@@ -50,7 +50,7 @@ import Timeline from "../ui/Timeline";
 import { fromHex, toHex } from "../vault";
 import { ICONS, useView, viewKey } from "../views";
 import { commitmentHex, parsePatientCard } from "../visitCopy";
-import WalletPanel from "../WalletPanel";
+import WalletPanel, { ReconnectWalletButton } from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
 
 /** The clinic's identity, kept in its browser: its secret and which pilot site it is. */
@@ -483,6 +483,9 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
               label: t("wallet.title"),
               value: shortAddress(connection.addresses.unshielded),
               mono: true,
+              action: (
+                <ReconnectWalletButton networkId={settings.networkId} className="link-button" />
+              ),
             },
             {
               label: t("clinic.status"),

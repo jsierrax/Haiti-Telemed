@@ -216,6 +216,8 @@ const en = {
   "wallet.connect": "Connect",
   "wallet.connecting": "Waiting for the wallet's approval…",
   "wallet.connected": "Connected:",
+  "wallet.reconnect": "Reconnect",
+  "wallet.reconnected": "Wallet reconnected.",
   "wallet.forget": "Forget the connection",
   "wallet.forgetHint":
     "The page stops using the wallet. To remove this site's access for good, remove it in the wallet.",
@@ -908,6 +910,8 @@ const fr: Record<ProdKey, string> = {
   "wallet.connect": "Connecter",
   "wallet.connecting": "En attente de l'accord du portefeuille…",
   "wallet.connected": "Connecté :",
+  "wallet.reconnect": "Reconnecter",
+  "wallet.reconnected": "Portefeuille reconnecté.",
   "wallet.forget": "Oublier la connexion",
   "wallet.forgetHint":
     "La page cesse d'utiliser le portefeuille. Pour retirer définitivement l'accès de ce site, retirez-le dans le portefeuille.",
