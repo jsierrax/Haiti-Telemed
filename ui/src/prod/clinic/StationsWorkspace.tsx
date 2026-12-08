@@ -30,7 +30,6 @@ import {
   labValuesOf,
   latestVisitFor,
   returningPatientsOf,
-  VisitReview,
   visitFieldLabel,
   visitProblemText,
 } from "../components/VisitForm";
@@ -46,7 +45,7 @@ import {
 import type { Prover, Settings } from "../settings";
 import { useVaultEntry } from "../store";
 import Chip from "../ui/Chip";
-import { DetailPanel, DetailSection, PropertyTiles, ViewLayout } from "../ui/DetailPanel";
+import { DetailPanel, DetailSection, ViewLayout } from "../ui/DetailPanel";
 import Disclosure from "../ui/Disclosure";
 import { ItemRow, ItemSection } from "../ui/ItemList";
 import PrimaryButton from "../ui/PrimaryButton";
@@ -696,20 +695,46 @@ export default function StationsWorkspace({
     }
     const input = draftToVisitInput(draft);
     const warns = warningsOf(input, CONSTANTS_FIELDS);
+    const specOf = (key: string) => CONSTANTS_FIELDS.find((f) => f.key === key);
+    const fmt = (key: keyof ConstantsData) => {
+      const f = specOf(key);
+      if (!f) return "—";
+      const r = readValue(draft.constants[key] ?? "", f);
+      return r.value === null ? "—" : `${num(r.value)} ${f.unit}`;
+    };
+    const sysSpec = specOf("systolic");
+    const diaSpec = specOf("diastolic");
+    const sys = sysSpec ? readValue(draft.constants.systolic ?? "", sysSpec).value : null;
+    const dia = diaSpec ? readValue(draft.constants.diastolic ?? "", diaSpec).value : null;
+    const bpText =
+      sys !== null && dia !== null ? `${num(sys)}/${num(dia)} ${sysSpec?.unit ?? "mmHg"}` : "—";
     return (
       <>
-        <dl className="kv kv--grid">
-          {CONSTANTS_FIELDS.map((f) => {
-            const r = readValue(draft.constants[f.key as keyof ConstantsData] ?? "", f);
-            return (
-              <div key={f.key}>
-                <dt>{t(`field.${f.key}` as ProdKey)}</dt>
-                <dd>
-                  {r.value === null ? "—" : num(r.value)} {f.unit}
-                </dd>
-              </div>
-            );
-          })}
+        <dl className="station-metrics">
+          <div>
+            <dt>{t("field.heartRate")}</dt>
+            <dd>{fmt("heartRate")}</dd>
+          </div>
+          <div>
+            <dt>{t("field.oxygen")}</dt>
+            <dd>{fmt("oxygen")}</dd>
+          </div>
+          <div>
+            <dt>{t("field.respiratoryRate")}</dt>
+            <dd>{fmt("respiratoryRate")}</dd>
+          </div>
+          <div>
+            <dt>{t("station.bp")}</dt>
+            <dd>{bpText}</dd>
+          </div>
+          <div>
+            <dt>{t("field.temperatureC")}</dt>
+            <dd>{fmt("temperatureC")}</dd>
+          </div>
+          <div>
+            <dt>{t("field.bmi")}</dt>
+            <dd>{fmt("bmi")}</dd>
+          </div>
         </dl>
         {warns.length > 0 && (
           <ul className="warnings" aria-label={t("visit.warnings")}>
@@ -736,15 +761,19 @@ export default function StationsWorkspace({
     if (entries.length === 0) return null;
     return (
       <DetailSection title={t("station.audit.title")}>
-        <ul className="station-audit" data-testid="station-audit">
-          {entries.map((s) => (
-            <li key={s.role}>
-              {t("station.audit.entry", {
-                station: t(`station.${s.role}`),
-                name: s.staffName,
-              })}
-            </li>
-          ))}
+        <ul className="station-audit-inline" data-testid="station-audit">
+          {entries.map((s) => {
+            const label = t("station.audit.entry", {
+              station: t(`station.${s.role}`),
+              name: s.staffName,
+            });
+            return (
+              <li key={s.role} className="station-audit-pill" title={label}>
+                <span className="visually-hidden">{t(`station.${s.role}`)}: </span>
+                {s.staffName}
+              </li>
+            );
+          })}
         </ul>
       </DetailSection>
     );
@@ -814,41 +843,33 @@ export default function StationsWorkspace({
         }}
         focusOnOpen
       >
-        <DetailSection title={t("ui.properties")}>
-          <PropertyTiles
-            items={[
-              {
-                key: "ticket",
-                icon: "hash",
-                label: t("visit.localId"),
-                value: selectedDraft.id,
-                strong: true,
-              },
-              {
-                key: "stage",
-                icon: "clock",
-                label: t("shell.status"),
-                value: t(`station.stage.${selectedDraft.stage}`),
-              },
-              {
-                key: "date",
-                icon: "calendar-days",
-                label: t("visit.date"),
-                value: selectedDraft.checkIn.visitDate,
-              },
-              ...(canViewSection(activeRole, "triage") && selectedDraft.triage.priority
-                ? [
-                    {
-                      key: "priority",
-                      icon: "shield-check" as const,
-                      label: t("station.triage.priority"),
-                      value: t(`station.triage.priority.${selectedDraft.triage.priority}`),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        </DetailSection>
+        <dl className="station-props" aria-label={t("ui.properties")}>
+          <div>
+            <dt>{t("station.ticket")}</dt>
+            <dd className="mono">{selectedDraft.id}</dd>
+          </div>
+          {canViewSection(activeRole, "triage") && selectedDraft.triage.priority ? (
+            <div>
+              <dt>{t("station.triage.priority")}</dt>
+              <dd>{t(`station.triage.priority.${selectedDraft.triage.priority}`)}</dd>
+            </div>
+          ) : (
+            <div>
+              <dt>{t("shell.status")}</dt>
+              <dd>{t(`station.stage.${selectedDraft.stage}`)}</dd>
+            </div>
+          )}
+          <div>
+            <dt>{t("visit.date")}</dt>
+            <dd>{selectedDraft.checkIn.visitDate}</dd>
+          </div>
+          <div>
+            <dt>{t("station.pseudonym")}</dt>
+            <dd className="mono" title={selectedDraft.patientRef}>
+              {`${selectedDraft.patientRef.slice(0, 8)}…`}
+            </dd>
+          </div>
+        </dl>
 
         {canViewSection(activeRole, "constants") && activeRole !== "nurse" && (
           <DetailSection title={t("station.nurse")}>
@@ -860,14 +881,23 @@ export default function StationsWorkspace({
           activeRole === "doctor" &&
           (selectedDraft.triage.chiefComplaint || selectedDraft.triage.notes) && (
             <DetailSection title={t("station.triage")}>
-              <p>{selectedDraft.triage.chiefComplaint}</p>
-              {selectedDraft.triage.notes && <p className="muted">{selectedDraft.triage.notes}</p>}
+              <div className="station-triage-strip">
+                <p>
+                  {selectedDraft.triage.chiefComplaint && (
+                    <strong>{selectedDraft.triage.chiefComplaint}</strong>
+                  )}
+                  {selectedDraft.triage.chiefComplaint && selectedDraft.triage.notes ? " — " : ""}
+                  {selectedDraft.triage.notes && (
+                    <span className="muted">{selectedDraft.triage.notes}</span>
+                  )}
+                </p>
+              </div>
             </DetailSection>
           )}
 
         {canViewSection(activeRole, "labs") && activeRole === "doctor" && (
           <DetailSection title={t("station.labs")}>
-            <dl className="kv kv--grid">
+            <dl className="station-metrics">
               {LAB_FIELDS.map((f) => {
                 const raw = selectedDraft.labs[f.key as keyof Omit<LabsData, "partial">] ?? "";
                 const r = readValue(raw, f);
@@ -881,6 +911,24 @@ export default function StationsWorkspace({
                 );
               })}
             </dl>
+            {(() => {
+              const labWarns = warningsOf(draftToVisitInput(selectedDraft), LAB_FIELDS);
+              if (labWarns.length === 0) return null;
+              return (
+                <ul className="warnings" aria-label={t("visit.warnings")}>
+                  {labWarns.map((w) => (
+                    <li key={`${w.field}-${w.kind}`}>
+                      {t("warn.unusual", {
+                        field: t(`field.${w.field}` as ProdKey),
+                        min: num(w.spec?.warnMin ?? 0),
+                        max: num(w.spec?.warnMax ?? 0),
+                        unit: w.spec?.unit ?? "",
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              );
+            })()}
           </DetailSection>
         )}
 
@@ -894,24 +942,28 @@ export default function StationsWorkspace({
         {activeRole === "doctor" && <ActionStatus {...action} network={settings.networkId} />}
 
         {isReviewing && canRecordVisit(activeRole) && (
-          <DetailSection title={t("clinic.review")}>
-            <div className="review">
-              <VisitReview
-                input={draftToVisitInput({ ...selectedDraft, doctor: doctorForm })}
-                patientRef={selectedDraft.patientCard}
-              />
+          <section
+            className="station-commit-box"
+            aria-label={t("clinic.review")}
+            data-testid="doctor-commit-box"
+          >
+            <div className="station-commit-box__head">
+              <span>{t("station.doctor.readyTitle")}</span>
+              <Chip kind="box">{t("station.doctor.verified", { count: FORM_FIELDS.length })}</Chip>
             </div>
-            <p className="notice" role="note">
+            <p className="station-commit-box__note" role="note">
               {t("clinic.public")}
             </p>
-            {canRecordOnChain ? (
-              <PrimaryButton disabled={action.busy} onPress={() => void recordDoctorDraft()}>
-                {t("station.doctor.finish")}
-              </PrimaryButton>
-            ) : (
-              <p className="notice">{t("clinic.needWallet")}</p>
-            )}
-          </DetailSection>
+            <div className="station-commit-box__foot">
+              {canRecordOnChain ? (
+                <PrimaryButton disabled={action.busy} onPress={() => void recordDoctorDraft()}>
+                  {t("station.doctor.finish")}
+                </PrimaryButton>
+              ) : (
+                <p className="station-commit-box__note">{t("clinic.needWallet")}</p>
+              )}
+            </div>
+          </section>
         )}
 
         {action.result && activeRole === "doctor" && (
@@ -948,7 +1000,7 @@ export default function StationsWorkspace({
   const ungivenVisits = [...visits].reverse().filter((v) => !givenSet.has(commitmentHex(v)));
 
   return (
-    <div data-testid="stations-workspace">
+    <div className="stations-workspace" data-testid="stations-workspace">
       {/* Staff session & Hub toolbar */}
       <div className="station-toolbar">
         <div className="station-toolbar__group">
@@ -1481,7 +1533,10 @@ export default function StationsWorkspace({
 
             {/* 2. NURSE (CONSTANTS) FORM */}
             {activeRole === "nurse" && selectedDraft && (
-              <section className="station-card" aria-labelledby="nurse-form-heading">
+              <section
+                className="station-card station-card--form"
+                aria-labelledby="nurse-form-heading"
+              >
                 <h2 id="nurse-form-heading" className="heading">
                   {t("station.nurse.title")} — {selectedDraft.id}
                 </h2>
@@ -1526,7 +1581,10 @@ export default function StationsWorkspace({
 
             {/* 3. TRIAGE FORM */}
             {activeRole === "triage" && selectedDraft && (
-              <section className="station-card" aria-labelledby="triage-form-heading">
+              <section
+                className="station-card station-card--form"
+                aria-labelledby="triage-form-heading"
+              >
                 <h2 id="triage-form-heading" className="heading">
                   {t("station.triage.title")} — {selectedDraft.id}
                 </h2>
@@ -1597,7 +1655,10 @@ export default function StationsWorkspace({
 
             {/* 4. LABS FORM */}
             {activeRole === "labs" && selectedDraft && (
-              <section className="station-card" aria-labelledby="labs-form-heading">
+              <section
+                className="station-card station-card--form"
+                aria-labelledby="labs-form-heading"
+              >
                 <h2 id="labs-form-heading" className="heading">
                   {t("station.labs.title")} — {selectedDraft.id}
                 </h2>
@@ -1659,7 +1720,10 @@ export default function StationsWorkspace({
 
             {/* 5. DOCTOR FORM & SIGN-OFF */}
             {activeRole === "doctor" && selectedDraft && (
-              <section className="station-card" aria-labelledby="doctor-form-heading">
+              <section
+                className="station-card station-card--form"
+                aria-labelledby="doctor-form-heading"
+              >
                 <h2 id="doctor-form-heading" className="heading">
                   {t("station.doctor.title")} — {selectedDraft.id}
                 </h2>
