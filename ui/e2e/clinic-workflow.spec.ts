@@ -93,8 +93,36 @@ test.describe("Multi-station clinic workflow and welcome-desk researcher scan", 
       const clinicId = (await clinic.getByTestId("clinic-id").textContent())?.trim() ?? "";
       expect(clinicId).toMatch(/^[0-9a-f]{64}$/);
 
+      // Shared local contract simulator so Patient and Researcher see a registered clinic & study
+      const adminSecret = new Uint8Array(32).fill(0x5a);
+      const sim = await Simulator.deploy(
+        new Contract(witnesses),
+        { secretKey: adminSecret, visit: null },
+        pureCircuits.adminId(adminSecret),
+      );
+      await sim.call("registerClinic", new Uint8Array(Buffer.from(clinicId, "hex")));
+      await sim.call("createStudy", new Uint8Array(Buffer.from(STUDY_HEX, "hex")), 126n);
+      const serializeState = () => {
+        const cs = new ContractState();
+        cs.data = sim.state;
+        return Buffer.from(cs.serialize()).toString("hex");
+      };
+      let stateHex = serializeState();
+      const mockIndexer = async (page: Page) => {
+        await page.route(/graphql|\/v1\/indexer/, async (route) => {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              data: { contractAction: { state: stateHex, zswapState: "" } },
+            }),
+          });
+        });
+      };
+
       // --- 2. Patient on phone derives their Clinic Card for Aquin ---
       const patient = await patientCtx.newPage();
+      await mockIndexer(patient);
       await patient.goto("/#/patient/card");
       await openVault(patient);
       await expect(patient.getByTestId("patient-unified-scan")).toBeVisible();
@@ -250,28 +278,7 @@ test.describe("Multi-station clinic workflow and welcome-desk researcher scan", 
       const researcherCtx = await browser.newContext({ viewport: DESKTOP });
       try {
         const researcher = await researcherCtx.newPage();
-        const adminSecret = new Uint8Array(32).fill(0x5a);
-        const sim = await Simulator.deploy(
-          new Contract(witnesses),
-          { secretKey: adminSecret, visit: null },
-          pureCircuits.adminId(adminSecret),
-        );
-        await sim.call("createStudy", new Uint8Array(Buffer.from(STUDY_HEX, "hex")), 126n);
-        const serializeState = () => {
-          const cs = new ContractState();
-          cs.data = sim.state;
-          return Buffer.from(cs.serialize()).toString("hex");
-        };
-        let stateHex = serializeState();
-        await researcher.route(/graphql|\/v1\/indexer/, async (route) => {
-          await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-              data: { contractAction: { state: stateHex, zswapState: "" } },
-            }),
-          });
-        });
+        await mockIndexer(researcher);
         await installStandin(researcher);
         await researcher.goto("/#/researcher/new");
         await openVault(researcher);

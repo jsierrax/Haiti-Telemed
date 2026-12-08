@@ -29,7 +29,7 @@ import Chip from "../ui/Chip";
 import { DetailSection, ViewLayout } from "../ui/DetailPanel";
 import Disclosure from "../ui/Disclosure";
 import { Icon, IsoIcon } from "../ui/Icon";
-import { ItemRow, ItemSection, ViewHead } from "../ui/ItemList";
+import { ItemRow, ItemSection } from "../ui/ItemList";
 import PrimaryButton from "../ui/PrimaryButton";
 import QrTile from "../ui/QrTile";
 import Segmented from "../ui/Segmented";
@@ -423,10 +423,9 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   if (view === "card") {
     body = secret && (
       <section className="section" aria-labelledby="card-heading">
-        <h2 id="card-heading" className="heading">
+        <h2 id="card-heading" className="visually-hidden">
           {t("patient.card.title")}
         </h2>
-        <p className="hint">{t("patient.card.clinicHint")}</p>
         {scanning === "clinic" ? (
           <QrScanner
             onText={(text) => {
@@ -436,22 +435,17 @@ export default function PatientPage({ settings }: { settings: Settings }) {
             onCancel={() => setScanning(null)}
           />
         ) : (
-          <>
-            <div className="field">
-              <label htmlFor="card-clinic">{t("patient.card.clinic")}</label>
-              <input
-                id="card-clinic"
-                className="input--wide"
-                autoComplete="off"
-                spellCheck={false}
-                value={cardClinic}
-                onChange={(e) => setCardClinic(e.target.value)}
-              />
-            </div>
-            <button type="button" className="bracketed" onClick={() => setScanning("clinic")}>
-              {t("patient.card.scanClinic")}
-            </button>
-          </>
+          <div className="field">
+            <label htmlFor="card-clinic">{t("patient.card.clinic")}</label>
+            <input
+              id="card-clinic"
+              className="input--wide"
+              autoComplete="off"
+              spellCheck={false}
+              value={cardClinic}
+              onChange={(e) => setCardClinic(e.target.value)}
+            />
+          </div>
         )}
         {clinicIdHex !== "" && !clinicValid && (
           <p className="status status--error" role="alert">
@@ -648,14 +642,105 @@ export default function PatientPage({ settings }: { settings: Settings }) {
       </ViewLayout>
     );
   } else if (view === "requests") {
+    const answerControls = request && askedStudy && (
+      <>
+        {pinned && (
+          <p className="notice" role="note" data-testid="pinned-visit">
+            {t("patient.answer.pinned", {
+              date: pinned.visit.visitDate,
+              clinic: pinned.visit.clinic,
+            })}
+          </p>
+        )}
+        {!pinned && myVisits.length > 1 && (
+          <Segmented
+            name="answer-visit"
+            label={t("patient.answer.whichVisit")}
+            value={commitmentHex(chosen ?? (myVisits[0] as VisitBundle))}
+            onChange={setVisitId}
+            options={myVisits.map((v) => ({
+              value: commitmentHex(v),
+              label: t("patient.answer.visitOn", {
+                date: v.visit.visitDate,
+                clinic: v.visit.clinic,
+              }),
+            }))}
+          />
+        )}
+        {answerPayers.length > 1 && (
+          <Segmented
+            name="answer-payer"
+            label={t("payer.legend")}
+            value={answerPayer}
+            onChange={setAnswerPayer}
+            options={payerOptions(answerPayers)}
+          />
+        )}
+        {answerPayer === "own" && (
+          <p className="notice" role="note" data-testid="own-wallet-warning">
+            {t("payer.own.warning")}
+          </p>
+        )}
+        {answerPayer === "researcher" && <p className="hint">{t("payer.researcher.how")}</p>}
+        {(needsWallet(answerPayer) ||
+          (!hasConsent && (!ledger || Boolean(asked)) && needsWallet(inlineConsentPayer))) && (
+          <WalletPanel networkId={settings.networkId} />
+        )}
+        {!hasConsent && (!ledger || Boolean(asked)) && (
+          <div className="notice notice--form" role="note" data-testid="inline-consent">
+            <p>{t("patient.answer.consentPrompt", { study: studyNameOf(askedStudy) })}</p>
+            {answerPayer === "researcher" && (
+              <p className="hint">
+                {t(
+                  inlineConsentPayer === "hrdf"
+                    ? "patient.answer.consentPayerHrdf"
+                    : "patient.answer.consentPayerOwn",
+                )}
+              </p>
+            )}
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={busy || !asked || needsWallet(inlineConsentPayer)}
+              onClick={() =>
+                void toggleConsent(askedStudy, false, inlineConsentPayer, "inline-consent")
+              }
+            >
+              {t("patient.answer.consentAction", { study: studyNameOf(askedStudy) })}
+            </button>
+          </div>
+        )}
+        {ledger && !requestOnLedger && (
+          <p className="notice" role="note" data-testid="request-not-on-ledger">
+            {t("patient.answer.requestNotOnLedger")}
+          </p>
+        )}
+        <ValidationFooter
+          ok={hasConsent && myVisits.length > 0}
+          text={
+            !hasConsent
+              ? t("patient.answer.needConsent")
+              : myVisits.length === 0
+                ? t("patient.answer.needVisit")
+                : t("patient.answer.ready")
+          }
+        />
+        <PrimaryButton
+          disabled={busy || myVisits.length === 0 || needsWallet(answerPayer)}
+          onPress={() => void sendAnswer()}
+        >
+          {t("patient.answer.send")}
+        </PrimaryButton>
+      </>
+    );
+
     body = (
       <ViewLayout panel={panel}>
         {secret && (
           <section className="section compose" aria-labelledby="answer-heading">
-            <h2 id="answer-heading" className="heading">
+            <h2 id="answer-heading" className="visually-hidden">
               {t("patient.answer.title")}
             </h2>
-            <p className="hint">{t("patient.answer.hint")}</p>
             {scanning === "request" ? (
               <QrScanner
                 onText={(text) => {
@@ -665,22 +750,17 @@ export default function PatientPage({ settings }: { settings: Settings }) {
                 onCancel={() => setScanning(null)}
               />
             ) : (
-              <>
-                <div className="field">
-                  <label htmlFor="request-code">{t("patient.answer.code")}</label>
-                  <input
-                    id="request-code"
-                    className="input--wide"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                  />
-                </div>
-                <button type="button" className="bracketed" onClick={() => setScanning("request")}>
-                  {t("patient.answer.scan")}
-                </button>
-              </>
+              <div className="field">
+                <label htmlFor="request-code">{t("patient.answer.code")}</label>
+                <input
+                  id="request-code"
+                  className="input--wide"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+              </div>
             )}
             {code.trim() !== "" && !request && (
               <p className="status status--error" role="alert">
@@ -689,127 +769,53 @@ export default function PatientPage({ settings }: { settings: Settings }) {
             )}
             {request && askedStudy && (
               <>
-                <p data-testid="asked">
-                  {t("patient.answer.asking", { study: studyNameOf(askedStudy) })}{" "}
-                  {asked && t("admin.studies.rule", { threshold: String(asked.glucoseThreshold) })}
-                </p>
+                <div className="patient-study-bar" data-testid="asked">
+                  <strong>
+                    <span className="visually-hidden">
+                      {t("patient.answer.asking", { study: "" })}{" "}
+                    </span>
+                    {studyNameOf(askedStudy)}
+                  </strong>
+                  {asked && (
+                    <Chip kind="box">
+                      {t("admin.studies.rule", { threshold: String(asked.glucoseThreshold) })}
+                    </Chip>
+                  )}
+                </div>
                 <p className="notice" role="note">
                   {t("patient.answer.learns")}
                 </p>
-                {pinned && (
-                  <p className="notice" role="note" data-testid="pinned-visit">
-                    {t("patient.answer.pinned", {
-                      date: pinned.visit.visitDate,
-                      clinic: pinned.visit.clinic,
-                    })}
-                  </p>
+                {myVisits.length === 0 ? (
+                  <>
+                    <div className="patient-pending-box" role="note" data-testid="pending-save-box">
+                      <p>{t("patient.pending.hint")}</p>
+                      <button
+                        type="button"
+                        className="button button--primary"
+                        data-testid="save-pending-request"
+                        onClick={() =>
+                          void savePendingRequest(
+                            `tsr1.${request.study}.${request.requestSecret}`,
+                            request.study,
+                          )
+                        }
+                      >
+                        {t("patient.pending.save")}
+                      </button>
+                      {pendingSavedNotice && (
+                        <p className="status" role="status" data-testid="pending-saved-status">
+                          {t("patient.pending.saved")}
+                        </p>
+                      )}
+                    </div>
+                    <details className="patient-more" data-testid="patient-more-options">
+                      <summary>{t("patient.pending.moreOptions")}</summary>
+                      <div className="patient-more__body">{answerControls}</div>
+                    </details>
+                  </>
+                ) : (
+                  answerControls
                 )}
-                {!pinned && myVisits.length > 1 && (
-                  <Segmented
-                    name="answer-visit"
-                    label={t("patient.answer.whichVisit")}
-                    value={commitmentHex(chosen ?? (myVisits[0] as VisitBundle))}
-                    onChange={setVisitId}
-                    options={myVisits.map((v) => ({
-                      value: commitmentHex(v),
-                      label: t("patient.answer.visitOn", {
-                        date: v.visit.visitDate,
-                        clinic: v.visit.clinic,
-                      }),
-                    }))}
-                  />
-                )}
-                {answerPayers.length > 1 && (
-                  <Segmented
-                    name="answer-payer"
-                    label={t("payer.legend")}
-                    value={answerPayer}
-                    onChange={setAnswerPayer}
-                    options={payerOptions(answerPayers)}
-                  />
-                )}
-                {answerPayer === "own" && (
-                  <p className="notice" role="note" data-testid="own-wallet-warning">
-                    {t("payer.own.warning")}
-                  </p>
-                )}
-                {answerPayer === "researcher" && (
-                  <p className="hint">{t("payer.researcher.how")}</p>
-                )}
-                {(needsWallet(answerPayer) ||
-                  (!hasConsent &&
-                    (!ledger || Boolean(asked)) &&
-                    needsWallet(inlineConsentPayer))) && (
-                  <WalletPanel networkId={settings.networkId} />
-                )}
-                {!hasConsent && (!ledger || Boolean(asked)) && (
-                  <div className="notice notice--form" role="note" data-testid="inline-consent">
-                    <p>{t("patient.answer.consentPrompt", { study: studyNameOf(askedStudy) })}</p>
-                    {answerPayer === "researcher" && (
-                      <p className="hint">
-                        {t(
-                          inlineConsentPayer === "hrdf"
-                            ? "patient.answer.consentPayerHrdf"
-                            : "patient.answer.consentPayerOwn",
-                        )}
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      className="button button--primary"
-                      disabled={busy || !asked || needsWallet(inlineConsentPayer)}
-                      onClick={() =>
-                        void toggleConsent(askedStudy, false, inlineConsentPayer, "inline-consent")
-                      }
-                    >
-                      {t("patient.answer.consentAction", { study: studyNameOf(askedStudy) })}
-                    </button>
-                  </div>
-                )}
-                {ledger && !requestOnLedger && (
-                  <p className="notice" role="note" data-testid="request-not-on-ledger">
-                    {t("patient.answer.requestNotOnLedger")}
-                  </p>
-                )}
-                <ValidationFooter
-                  ok={hasConsent && myVisits.length > 0}
-                  text={
-                    !hasConsent
-                      ? t("patient.answer.needConsent")
-                      : myVisits.length === 0
-                        ? t("patient.answer.needVisit")
-                        : t("patient.answer.ready")
-                  }
-                />
-                {myVisits.length === 0 && (
-                  <div className="notice notice--form" role="note" data-testid="pending-save-box">
-                    <p>{t("patient.pending.hint")}</p>
-                    <button
-                      type="button"
-                      className="button button--primary"
-                      data-testid="save-pending-request"
-                      onClick={() =>
-                        void savePendingRequest(
-                          `tsr1.${request.study}.${request.requestSecret}`,
-                          request.study,
-                        )
-                      }
-                    >
-                      {t("patient.pending.save")}
-                    </button>
-                    {pendingSavedNotice && (
-                      <p className="status" role="status" data-testid="pending-saved-status">
-                        {t("patient.pending.saved")}
-                      </p>
-                    )}
-                  </div>
-                )}
-                <PrimaryButton
-                  disabled={busy || myVisits.length === 0 || needsWallet(answerPayer)}
-                  onPress={() => void sendAnswer()}
-                >
-                  {t("patient.answer.send")}
-                </PrimaryButton>
                 {answer.result?.proofFile && (
                   <p>
                     <button
@@ -850,7 +856,7 @@ export default function PatientPage({ settings }: { settings: Settings }) {
                   title={studyNameOf(fromHex(p.study))}
                   stateText={t("patient.pending.title")}
                   onSelect={() => setCode(p.code)}
-                  chips={<Chip mono>{`${p.code.slice(0, 12)}…`}</Chip>}
+                  chips={<Chip mono>{`${p.code.slice(0, 10)}…`}</Chip>}
                   end={
                     <button
                       type="button"
@@ -918,33 +924,36 @@ export default function PatientPage({ settings }: { settings: Settings }) {
       }
       bottomBar={<BottomBar party="patient" />}
     >
-      <ViewHead
-        icon={
-          view === "activity" ? <Icon name="activity" /> : <IsoIcon name={ICONS.patient[view]} />
-        }
-        title={t(viewKey("patient", view))}
-        lede={LEDES[view] ? t(LEDES[view]) : undefined}
-      />
-      {guestMode && (
-        <section
-          className="guest-banner"
-          aria-label={t("patient.guest.start")}
-          data-testid="patient-guest-banner"
-        >
-          <span>{t("patient.guest.banner")}</span>
-          <button
-            type="button"
-            className="button button--primary"
-            data-testid="patient-guest-done"
-            onClick={finishGuestSession}
+      <div className="patient-page">
+        {guestMode && (
+          <section
+            className="guest-banner"
+            aria-label={t("patient.guest.start")}
+            data-testid="patient-guest-banner"
           >
-            {t("patient.guest.done")}
-          </button>
-        </section>
-      )}
-      {secret && (
-        <div className="patient-scan-bar" data-testid="patient-scan-bar">
-          <div className="patient-scan-bar__main">
+            <span className="guest-banner__text">{t("patient.guest.bannerShort")}</span>
+            <button
+              type="button"
+              className="button button--primary"
+              data-testid="patient-guest-done"
+              onClick={finishGuestSession}
+            >
+              {t("patient.guest.doneShort")}
+            </button>
+          </section>
+        )}
+        <header className="patient-head">
+          <h1 className="patient-head__title">
+            <span className="view-head__badge" aria-hidden="true">
+              {view === "activity" ? (
+                <Icon name="activity" />
+              ) : (
+                <IsoIcon name={ICONS.patient[view]} />
+              )}
+            </span>
+            {t(viewKey("patient", view))}
+          </h1>
+          {secret && (
             <button
               type="button"
               className="patient-scan-bar__btn"
@@ -956,48 +965,55 @@ export default function PatientPage({ settings }: { settings: Settings }) {
             >
               {t("patient.scan.button")}
             </button>
-            <span className="muted">{t("patient.scan.hint")}</span>
-          </div>
-          {!guestMode && (
+          )}
+        </header>
+        <div className="patient-subrow">
+          <span className="patient-subrow__text">{LEDES[view] ? t(LEDES[view]) : ""}</span>
+          {secret && !guestMode && (
             <button
               type="button"
               className="link-button"
               data-testid="patient-guest-toggle"
               onClick={() => setGuestMode(true)}
             >
-              {t("patient.guest.start")}
+              {t("patient.guest.short")}
             </button>
           )}
         </div>
-      )}
-      {scanning === "unified" && (
-        <section className="station-card" aria-label={t("patient.scan.title")}>
-          <QrScanner
-            onText={(text) => void handleUnifiedScan(text)}
-            onCancel={() => setScanning(null)}
-          />
-        </section>
-      )}
-      {scanNotice && (
-        <p
-          className={scanNotice.ok ? "status" : "status status--error"}
-          role={scanNotice.ok ? "status" : "alert"}
-          data-testid="patient-scan-notice"
-        >
-          {scanNotice.text}
-        </p>
-      )}
-      {!readUrl && (
-        <p className="status status--error" role="alert">
-          {t("patient.noReader")}
-        </p>
-      )}
-      {readError && (
-        <p className="status status--error" role="alert">
-          {t("action.indexer", { detail: readError })}
-        </p>
-      )}
-      {body}
+        {scanning === "unified" && (
+          <section className="station-card" aria-label={t("patient.scan.title")}>
+            <QrScanner
+              onText={(text) => void handleUnifiedScan(text)}
+              onCancel={() => setScanning(null)}
+            />
+          </section>
+        )}
+        {scanNotice && (
+          <p
+            className={scanNotice.ok ? "status" : "status status--error"}
+            role={scanNotice.ok ? "status" : "alert"}
+            data-testid="patient-scan-notice"
+          >
+            {scanNotice.text}
+          </p>
+        )}
+        {!readUrl && view !== "card" && (
+          <p className="status status--error" role="alert">
+            {t("patient.noReader")}
+          </p>
+        )}
+        {readError && view !== "card" && (
+          <p
+            className={readError.startsWith("unreachable") ? "status" : "status status--error"}
+            role={readError.startsWith("unreachable") ? "status" : "alert"}
+          >
+            {readError.startsWith("unreachable")
+              ? t("patient.offlineHint")
+              : t("action.indexer", { detail: readError })}
+          </p>
+        )}
+        {body}
+      </div>
     </RoleLayout>
   );
 }

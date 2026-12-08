@@ -824,6 +824,8 @@ const en = {
   "patient.pending.hint":
     "No visit on this device yet? Save this request now and answer it right after your doctor visit.",
   "patient.pending.save": "Save request for after my doctor visit",
+  "patient.pending.moreOptions": "Consent & fee options",
+  "patient.offlineHint": "Offline right now — your card and saved visits still work.",
   "patient.pending.saved":
     "Request saved. After the doctor gives you today's visit QR, come back to answer it.",
   "patient.pending.banner":
@@ -831,9 +833,12 @@ const en = {
   "patient.pending.answerNow": "Answer saved request now",
   "patient.pending.remove": "Remove",
   "patient.guest.start": "Shared tablet (guest mode)",
+  "patient.guest.short": "Guest mode",
   "patient.guest.banner":
     "Guest session on a shared tablet: tap Done when finished so your vault locks immediately.",
+  "patient.guest.bannerShort": "Guest session (shared tablet)",
   "patient.guest.done": "Done — lock and clear",
+  "patient.guest.doneShort": "Done — lock",
 
   "hub.title": "Clinic LAN Hub (multi-station sync)",
   "hub.hint":
@@ -1687,6 +1692,9 @@ const fr: Record<ProdKey, string> = {
   "patient.pending.hint":
     "Pas encore de consultation sur cet appareil ? Enregistrez cette demande maintenant et répondez juste après le médecin.",
   "patient.pending.save": "Enregistrer la demande pour après le médecin",
+  "patient.pending.moreOptions": "Consentement et frais",
+  "patient.offlineHint":
+    "Hors ligne — votre carte et vos consultations enregistrées restent disponibles.",
   "patient.pending.saved":
     "Demande enregistrée. Après avoir scanné la copie de votre consultation chez le médecin, revenez y répondre.",
   "patient.pending.banner":
@@ -1694,9 +1702,12 @@ const fr: Record<ProdKey, string> = {
   "patient.pending.answerNow": "Répondre maintenant",
   "patient.pending.remove": "Retirer",
   "patient.guest.start": "Tablette partagée (mode invité)",
+  "patient.guest.short": "Mode invité",
   "patient.guest.banner":
     "Session invité sur tablette partagée : appuyez sur Terminé pour verrouiller aussitôt votre coffre.",
+  "patient.guest.bannerShort": "Session invité (tablette partagée)",
   "patient.guest.done": "Terminé — verrouiller et effacer",
+  "patient.guest.doneShort": "Terminer",
 
   "hub.title": "Hub LAN clinique (synchronisation multi-postes)",
   "hub.hint":
