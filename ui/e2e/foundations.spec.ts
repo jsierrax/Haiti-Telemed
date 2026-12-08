@@ -24,6 +24,49 @@ test("without a wallet: the network, the storage, and that a patient needs none"
   await expect(page.getByText("Guided demo")).toHaveCount(0);
 });
 
+test("home lists public roles separately from HRDF admin, and admin gate refuses unauthorized vault creation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("a.role-row")).toHaveCount(3);
+  const roleHrefs = await page
+    .locator("a.role-row")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("href")));
+  expect(roleHrefs).toEqual(["#/patient", "#/clinic", "#/researcher"]);
+
+  const adminLink = page.getByTestId("admin-link");
+  await expect(adminLink).toBeVisible();
+  await expect(adminLink).toHaveAttribute("href", "#/admin");
+  await adminLink.click();
+
+  await expect(page.getByTestId("gate-admin-notice")).toBeVisible();
+  await expect(page.locator("#gate-admin-secret")).toBeVisible();
+
+  // Submitting a random secret without a matching on-chain ledger hash is refused, and no vault is created.
+  await page.locator("#gate-admin-secret").fill("11".repeat(32));
+  await page.locator("#gate-pass").fill("synthetic test passphrase");
+  await page.locator("#gate-again").fill("synthetic test passphrase");
+  await page.locator("form:has(#gate-pass) button[type=submit]").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByTestId("vault-open")).toHaveCount(0);
+
+  // Confirm IndexedDB has no admin vault key created.
+  const hasAdminVault = await page.evaluate(async () => {
+    const dbs = await indexedDB.databases();
+    if (!dbs.some((d) => d.name === "telesphoros-vault")) return false;
+    const db: IDBDatabase = await new Promise((resolve) => {
+      const r = indexedDB.open("telesphoros-vault");
+      r.onsuccess = () => resolve(r.result);
+    });
+    if (!db.objectStoreNames.contains("keys")) return false;
+    return await new Promise<boolean>((resolve) => {
+      const r = db.transaction("keys").objectStore("keys").get("role:admin");
+      r.onsuccess = () => resolve(r.result !== undefined);
+    });
+  });
+  expect(hasAdminVault).toBe(false);
+});
+
 test("each role's vault keeps only ciphertext, and opens only with its passphrase", async ({
   page,
 }) => {

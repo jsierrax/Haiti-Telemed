@@ -23,6 +23,7 @@ describe("build settings", () => {
         hrdfService: "https://fees.hrdf.example",
         zkUrl: null,
         googleClientId: null,
+        adminEnabled: true,
       },
     });
   });
@@ -108,5 +109,19 @@ describe("build settings", () => {
     expect(r2.ok && r2.settings.zkUrl).toBe("https://zk.example.org/telesphoros");
     const plain = readSettings({ ...good, VITE_ZK_URL: "http://zk.example.org" });
     expect(!plain.ok && plain.errors).toEqual([{ name: "VITE_ZK_URL", problem: "insecure url" }]);
+  });
+
+  it("enables the administrator page by default, allows disabling it, and refuses invalid values", () => {
+    const def = readSettings(good);
+    expect(def.ok && def.settings.adminEnabled).toBe(true);
+    const off = readSettings({ ...good, VITE_ADMIN_ENABLED: "false" });
+    expect(off.ok && off.settings.adminEnabled).toBe(false);
+    const on = readSettings({ ...good, VITE_ADMIN_ENABLED: " TRUE " });
+    expect(on.ok && on.settings.adminEnabled).toBe(true);
+    const bad = readSettings({ ...good, VITE_ADMIN_ENABLED: "yes" });
+    expect(bad).toEqual({
+      ok: false,
+      errors: [{ name: "VITE_ADMIN_ENABLED", problem: "boolean" }],
+    });
   });
 });

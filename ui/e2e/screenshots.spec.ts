@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -112,7 +112,6 @@ test.setTimeout(3_600_000);
 test("screenshots of every page, through the whole flow", async ({ browser, playwright }) => {
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
-  const d = JSON.parse(readFileSync(SETUP, "utf8")) as { adminSecret: string };
   const { StandinWallet } = await import("../../backend/src/standin/wallet.ts");
   const { GENESIS_SEED } = await import("../../backend/src/midnight/network.ts");
   const wallet = await StandinWallet.create({ seed: GENESIS_SEED, live: true });
@@ -214,12 +213,11 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     const computerRef = (await onComputer.getByTestId("patient-ref").textContent()) ?? "";
     await shot(onComputer, "20-patient-computer-card");
 
-    // The administrator imports the secret, registers the clinic and opens a study.
+    // The administrator unlocks with the deployment secret, registers the clinic and opens a study.
     const admin = await party("/#/admin", "en", "light", "02a-vault-create");
     await admin.getByRole("button", { name: "Connect", exact: true }).click();
+    await expect(admin.getByTestId("admin-ready")).toBeVisible();
     await shot(admin, "03-admin-import-secret");
-    await admin.getByLabel("Secret (64 hexadecimal characters)").fill(d.adminSecret);
-    await admin.getByRole("button", { name: "Keep it in this browser" }).click();
     await admin.getByRole("radio", { name: /HRDF's proving service/ }).check();
     await admin.getByLabel("Clinic's name").fill("Satellite clinic 2");
     await admin.getByLabel("Clinic ID").fill(clinicId);

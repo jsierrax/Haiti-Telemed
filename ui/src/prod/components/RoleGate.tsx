@@ -1,4 +1,12 @@
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { pureCircuits } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useGoogleDrive } from "../backup/config";
 import {
   GoogleDriveError,
@@ -8,8 +16,11 @@ import {
   revokeGoogleToken,
 } from "../backup/googleDrive";
 import { type BackupEntry, backupName, backupPrefix } from "../backup/store";
+import { readLedger } from "../chain/indexer";
+import { readUrlOf } from "../chain/read";
 import { useProdT } from "../i18n";
 import { downloadText } from "../proofFile";
+import type { Settings } from "../settings";
 import {
   connectRole,
   createRole,
@@ -18,10 +29,20 @@ import {
   restoreRole,
   unlockedVault,
   unlockRole,
+  useLedger,
   useRoleState,
 } from "../store";
 import { Icon } from "../ui/Icon";
-import { exportBackup, MIN_PASSPHRASE, type Role, readBackup, VaultError } from "../vault";
+import { exportBackup, fromHex, MIN_PASSPHRASE, type Role, readBackup, VaultError } from "../vault";
+import WalletPanel from "../WalletPanel";
+import { currentConnection, subscribeConnection } from "../wallet";
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  return diff === 0;
+}
 
 /** A passphrase field: hidden as typed, never filled by the browser's password manager. */
 function Passphrase({
@@ -181,9 +202,14 @@ function RestoreFromDrive({ role, clientId }: { role: Role; clientId: string }) 
 }
 
 /** Creates the role's vault, or restores it from a backup. */
-function CreateVault({ role }: { role: Role }) {
+function CreateVault({ role, settings }: { role: Role; settings?: Settings }) {
   const { t } = useProdT();
   const problemText = useProblemText();
+  const isAdmin = role === "admin";
+  const connection = useSyncExternalStore(subscribeConnection, currentConnection);
+  const readUrl = isAdmin && settings ? readUrlOf(settings, connection) : null;
+  const { ledger } = useLedger(readUrl, settings?.contractAddress ?? "");
+  const [adminSecret, setAdminSecret] = useState("");
   const [pass, setPass] = useState("");
   const [again, setAgain] = useState("");
   const [busy, setBusy] = useState(false);
@@ -193,16 +219,54 @@ function CreateVault({ role }: { role: Role }) {
   const name = t(`gate.role.${role}`);
   const driveClient = useGoogleDrive(role);
 
+  const resolveAdminHash = async (): Promise<Uint8Array | null> => {
+    if (ledger) return ledger.admin;
+    if (!readUrl || !settings) return null;
+    try {
+      const fresh = await readLedger(readUrl, settings.contractAddress);
+      return fresh.admin;
+    } catch {
+      return null;
+    }
+  };
+
   const create = async (e: FormEvent) => {
     e.preventDefault();
     if (pass.length < MIN_PASSPHRASE) {
       return setProblem(t("vault.problem.weak", { detail: MIN_PASSPHRASE }));
     }
     if (pass !== again) return setProblem(t("gate.mismatch"));
-    setBusy(true);
-    setProblem(null);
+
+    let verifiedAdminKey: Uint8Array | null = null;
+    if (isAdmin) {
+      const hex = adminSecret.trim().toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(hex)) return setProblem(t("admin.secret.invalid"));
+      setBusy(true);
+      setProblem(null);
+      const expected = await resolveAdminHash();
+      if (!expected) {
+        setBusy(false);
+        return setProblem(t("admin.secret.noLedger"));
+      }
+      const sk = fromHex(hex);
+      if (!sameBytes(pureCircuits.adminId(sk), expected)) {
+        setBusy(false);
+        return setProblem(t("admin.secret.wrong"));
+      }
+      verifiedAdminKey = sk;
+    } else {
+      setBusy(true);
+      setProblem(null);
+    }
+
     try {
-      await connectRole(role, () => createRole(role, pass));
+      await connectRole(role, async () => {
+        await createRole(role, pass);
+        if (verifiedAdminKey) {
+          const open = unlockedVault("admin");
+          if (open) await open.put("admin/secret", verifiedAdminKey);
+        }
+      });
     } catch (err) {
       setProblem(problemText(err));
       setBusy(false);
@@ -216,22 +280,63 @@ function CreateVault({ role }: { role: Role }) {
     if (!backup) return setProblem(t("vault.problem.backup"));
     setBusy(true);
     setProblem(null);
+    let expectedAdmin: Uint8Array | null = null;
+    if (isAdmin) {
+      expectedAdmin = await resolveAdminHash();
+      if (!expectedAdmin) {
+        setBusy(false);
+        return setProblem(t("admin.secret.noLedger"));
+      }
+    }
     try {
-      await connectRole(role, () => restoreRole(backup, backupPass));
+      const verifyAdmin = expectedAdmin
+        ? (entries: Record<string, unknown>) => {
+            const sk = entries["admin/secret"];
+            return (
+              sk instanceof Uint8Array &&
+              sk.length === 32 &&
+              sameBytes(pureCircuits.adminId(sk), expectedAdmin)
+            );
+          }
+        : undefined;
+      await connectRole(role, () => restoreRole(backup, backupPass, verifyAdmin));
     } catch (err) {
-      setProblem(problemText(err));
+      if (isAdmin && err instanceof VaultError && err.problem === "backup") {
+        setProblem(t("admin.secret.wrong"));
+      } else {
+        setProblem(problemText(err));
+      }
       setBusy(false);
     }
   };
 
   return (
     <>
+      {isAdmin && settings && !readUrl && (
+        <section className="section">
+          <WalletPanel networkId={settings.networkId} />
+          <p className="hint">{t("gate.admin.needReader")}</p>
+        </section>
+      )}
       <section className="section" aria-labelledby="gate-create-heading">
         <h2 id="gate-create-heading" className="heading">
           {t("gate.create.title")}
         </h2>
         <p className="hint">{t("gate.create.hint", { role: name })}</p>
+        {isAdmin && (
+          <p className="notice" role="note" data-testid="gate-admin-notice">
+            {t("gate.admin.hint")}
+          </p>
+        )}
         <form onSubmit={(e) => void create(e)} noValidate>
+          {isAdmin && (
+            <Passphrase
+              id="gate-admin-secret"
+              label={t("admin.secret.label")}
+              value={adminSecret}
+              onChange={setAdminSecret}
+            />
+          )}
           <Passphrase id="gate-pass" label={t("gate.passphrase")} value={pass} onChange={setPass} />
           <Passphrase
             id="gate-again"
@@ -486,10 +591,12 @@ export function VaultBar({ role }: { role: Role }) {
 export default function RoleGate({
   role,
   title,
+  settings,
   children,
 }: {
   role: Role;
   title: string;
+  settings?: Settings;
   children: ReactNode;
 }) {
   const { t } = useProdT();
@@ -505,7 +612,7 @@ export default function RoleGate({
           {t("vault.problem.unavailable", { detail: "" })}
         </p>
       )}
-      {state === "none" && <CreateVault role={role} />}
+      {state === "none" && <CreateVault role={role} {...(settings ? { settings } : {})} />}
       {state === "locked" && <UnlockVault role={role} />}
     </div>
   );

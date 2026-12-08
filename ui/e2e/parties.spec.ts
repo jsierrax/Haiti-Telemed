@@ -77,16 +77,25 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       expect(clinicId).toMatch(/^[0-9a-f]{64}$/);
       await expect(clinic.getByTestId("clinic-not-registered")).toBeVisible();
 
-      // The administrator, in English: a wrong secret is refused, then the right one is kept.
-      const admin = await partyPage(browser, "en", wallet, "/#/admin");
-      await admin.getByRole("button", { name: "Connect", exact: true }).click();
-      await admin.getByLabel("Secret (64 hexadecimal characters)").fill("11".repeat(32));
-      await admin.getByRole("button", { name: "Keep it in this browser" }).click();
+      // The administrator, in English: a wrong secret is refused at the vault gate, then the right
+      // one verifies against the ledger and creates the vault with the secret already stored.
+      const adminCtx = await browser.newContext({ deviceScaleFactor: 2, acceptDownloads: true });
+      const admin = await adminCtx.newPage();
+      await admin.addInitScript(() => {
+        if (localStorage.getItem("lang") === null) localStorage.setItem("lang", "en");
+      });
+      await installStandin(admin, { wallet });
+      await admin.goto("/#/admin");
+      await expect(admin.locator("#gate-admin-secret")).toBeVisible();
+      await admin.locator("#gate-admin-secret").fill("11".repeat(32));
+      await admin.locator("#gate-pass").fill("synthetic test passphrase");
+      await admin.locator("#gate-again").fill("synthetic test passphrase");
+      await admin.locator("form:has(#gate-pass) button[type=submit]").click();
       await expect(admin.getByRole("alert")).toHaveText(
         "This isn't the administrator's secret for this contract.",
       );
-      await admin.getByLabel("Secret (64 hexadecimal characters)").fill(d.adminSecret);
-      await admin.getByRole("button", { name: "Keep it in this browser" }).click();
+      await openVault(admin, undefined, d.adminSecret);
+      await admin.getByRole("button", { name: "Connect", exact: true }).click();
       await expect(admin.getByTestId("admin-ready")).toBeVisible();
 
       // Registering the clinic, proved on the device: the built page's worker.
@@ -229,7 +238,6 @@ test.describe("measuring a large circuit on the device", () => {
   test.describe.configure({ timeout: 2_400_000 });
 
   test("a clinic records a visit proven on the device", async ({ browser }) => {
-    const d = devnet();
     const { StandinWallet } = await import("../../backend/src/standin/wallet.ts");
     const { GENESIS_SEED } = await import("../../backend/src/midnight/network.ts");
     const wallet = await StandinWallet.create({ seed: GENESIS_SEED, live: true });
@@ -242,8 +250,7 @@ test.describe("measuring a large circuit on the device", () => {
 
       const admin = await partyPage(browser, "en", wallet, "/#/admin");
       await admin.getByRole("button", { name: "Connect", exact: true }).click();
-      await admin.getByLabel("Secret (64 hexadecimal characters)").fill(d.adminSecret);
-      await admin.getByRole("button", { name: "Keep it in this browser" }).click();
+      await expect(admin.getByTestId("admin-ready")).toBeVisible();
       await admin.getByRole("radio", { name: /HRDF's proving service/ }).check();
       await admin.getByLabel("Clinic's name").fill("Satellite clinic 3");
       await admin.getByLabel("Clinic ID").fill(clinicId);

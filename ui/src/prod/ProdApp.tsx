@@ -37,6 +37,19 @@ function NotFound() {
   );
 }
 
+function AdminDisabled() {
+  const { t } = useProdT();
+  return (
+    <section className="section" data-testid="admin-disabled">
+      <h1 className="title">{t("admin.disabled.title")}</h1>
+      <p className="hint">{t("admin.disabled.hint")}</p>
+      <a href={hrefOf("home")} className="bracketed">
+        {t("notfound.home")}
+      </a>
+    </section>
+  );
+}
+
 const PAGES = {
   admin: AdminPage,
   clinic: ClinicPage,
@@ -49,6 +62,7 @@ function Page({ route, settings }: { route: Route; settings: Settings }) {
   const connected = useConnectedRole();
   if (route === "home") return <HomePage settings={settings} />;
   if (route === "notfound") return <NotFound />;
+  if (route === "admin" && !settings.adminEnabled) return <AdminDisabled />;
   // Connected as one role, any other role's page is the connect screen: a party reaches only its
   // own page (doc/PREPROD_WEB_APP_DESIGN.md, "Role access").
   if (connected && connected !== route) {
@@ -57,7 +71,7 @@ function Page({ route, settings }: { route: Route; settings: Settings }) {
   const RolePage = PAGES[route];
   // Each party's page is behind its own vault, which connects the tab as that role.
   return (
-    <RoleGate role={route} title={t(`parties.${route}`)}>
+    <RoleGate role={route} title={t(`parties.${route}`)} settings={settings}>
       <RolePage settings={settings} />
     </RoleGate>
   );

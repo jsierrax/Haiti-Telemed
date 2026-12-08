@@ -91,8 +91,12 @@ export async function createRole(role: Role, passphrase: string): Promise<void> 
   changed();
 }
 
-export async function restoreRole(backup: Backup, passphrase: string): Promise<void> {
-  unlocked.set(backup.role, await restoreBackup(backup, passphrase, where));
+export async function restoreRole(
+  backup: Backup,
+  passphrase: string,
+  verify?: (entries: Record<string, unknown>) => boolean,
+): Promise<void> {
+  unlocked.set(backup.role, await restoreBackup(backup, passphrase, where, verify));
   changed();
 }
 

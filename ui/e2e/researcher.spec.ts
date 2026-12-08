@@ -98,8 +98,7 @@ test.describe("the researcher's page on the devnet", () => {
 
       const admin = await partyPage(browser, wallet, "/#/admin");
       await admin.getByRole("button", { name: "Connect", exact: true }).click();
-      await admin.getByLabel("Secret (64 hexadecimal characters)").fill(d.adminSecret);
-      await admin.getByRole("button", { name: "Keep it in this browser" }).click();
+      await expect(admin.getByTestId("admin-ready")).toBeVisible();
       await admin.getByRole("radio", { name: /HRDF's proving service/ }).check();
       await admin.getByLabel("Clinic's name").fill("Aquin Community Hospital");
       await admin.getByLabel("Clinic ID").fill(clinicId);
