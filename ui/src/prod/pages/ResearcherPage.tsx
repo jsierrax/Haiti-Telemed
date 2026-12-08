@@ -12,7 +12,8 @@ import { addHistory, newHistoryId, useHistory } from "../history";
 import { type ProdKey, useProdT } from "../i18n";
 import { inspectorItems } from "../inspectorItems";
 import { defaultProver } from "../ProverChoice";
-import { readProofFile } from "../proofFile";
+import { downloadText, readProofFile } from "../proofFile";
+import { makeRequestPack } from "../requestPack";
 import type { Prover, Settings } from "../settings";
 import RoleLayout from "../shell/RoleLayout";
 import Sidebar from "../shell/Sidebar";
@@ -82,6 +83,11 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
   const action = useAction("researcher");
   const history = useHistory("researcher");
   const [study, setStudy] = useState("");
+  const [batchCount, setBatchCount] = useState(1);
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(
+    null,
+  );
+  const [packNotice, setPackNotice] = useState<string | null>(null);
   const [latest, setLatest] = useState<Request | null>(null);
 
   const [fileCheck, setFileCheck] = useState<{ ok: boolean; text: string } | null>(null);
@@ -126,16 +132,45 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
   const newRequest = async () => {
     if (!/^[0-9a-f]{64}$/.test(study)) return;
     setPanelOpen(true);
-    const r: Request = {
-      study,
-      requestSecret: toHex(crypto.getRandomValues(new Uint8Array(32))),
-      at: new Date().toISOString(),
-    };
-    // The previous code goes away first, then the request is kept before it is opened, so a
-    // request whose payment fails can be opened again.
-    setLatest(null);
-    await setRequests([...(requests ?? []), r]);
-    await open(r);
+    setPackNotice(null);
+    const total = Math.max(1, Math.min(20, batchCount));
+    let currentList = [...(requests ?? [])];
+    for (let i = 0; i < total; i++) {
+      if (total > 1) setBatchProgress({ current: i + 1, total });
+      const r: Request = {
+        study,
+        requestSecret: toHex(crypto.getRandomValues(new Uint8Array(32))),
+        at: new Date().toISOString(),
+      };
+      // The previous code goes away first, then the request is kept before it is opened, so a
+      // request whose payment fails can be opened again.
+      setLatest(null);
+      currentList = [...currentList, r];
+      await setRequests(currentList);
+      await open(r);
+    }
+    setBatchProgress(null);
+  };
+
+  const exportRequestPack = (targetStudy: string) => {
+    setPackNotice(null);
+    const studyWaiting = rows.filter(
+      (row) => row.r.study === targetStudy && row.status === "waiting",
+    );
+    if (studyWaiting.length === 0) {
+      setPackNotice(t("researcher.pack.none"));
+      return;
+    }
+    const name = studyNameOf(fromHex(targetStudy));
+    const pack = makeRequestPack({
+      study: targetStudy,
+      studyName: name,
+      codes: studyWaiting.map((row) => requestCodeOf(row.r)),
+    });
+    downloadText(
+      `${JSON.stringify(pack, null, 2)}\n`,
+      `request-pack-${targetStudy.slice(0, 8)}.json`,
+    );
   };
 
   const payFile = async (file: File) => {
@@ -557,6 +592,20 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
                 ))}
               </select>
             </div>
+            <div className="field">
+              <label htmlFor="request-batch">{t("researcher.batch.count")}</label>
+              <select
+                id="request-batch"
+                value={String(batchCount)}
+                onChange={(e) => setBatchCount(Number(e.target.value))}
+              >
+                {[1, 5, 10, 20].map((n) => (
+                  <option key={n} value={String(n)}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
             <Segmented
               name="researcher-prover"
               label={t("prover.legend")}
@@ -568,9 +617,35 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
                 hint: t(`prover.${p}.hint`),
               }))}
             />
+            {batchProgress && (
+              <p className="status" role="status">
+                {t("researcher.batch.progress", {
+                  current: batchProgress.current,
+                  total: batchProgress.total,
+                })}
+              </p>
+            )}
             <PrimaryButton disabled={study === "" || action.busy} onPress={() => void newRequest()}>
               {t("researcher.new.create")}
             </PrimaryButton>
+            {study !== "" && (
+              <div className="actions-row">
+                <button
+                  type="button"
+                  className="bracketed"
+                  data-testid="export-request-pack"
+                  onClick={() => exportRequestPack(study)}
+                >
+                  {t("researcher.pack.export")}
+                </button>
+              </div>
+            )}
+            <p className="hint">{t("researcher.pack.hint")}</p>
+            {packNotice && (
+              <p className="status" role="status">
+                {packNotice}
+              </p>
+            )}
           </section>
         )}
       </ViewLayout>
@@ -582,6 +657,20 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
           <button type="button" className="link-button" onClick={refresh}>
             {t("researcher.answers.refresh")}
           </button>
+          {view === "waiting" &&
+            [...byStudy]
+              .filter(([, all]) => all.some((row) => row.status === "waiting"))
+              .map(([s]) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="bracketed"
+                  data-testid={`export-pack-${s.slice(0, 8)}`}
+                  onClick={() => exportRequestPack(s)}
+                >
+                  {t("researcher.pack.export")} ({studyNameOf(fromHex(s))})
+                </button>
+              ))}
         </div>
         {view === "answers" && totals.size > 0 && (
           <ul className="totals" data-testid="researcher-totals">

@@ -17,6 +17,7 @@
     "e2e:parties": "tsx src/e2e-parties.ts",
     "devnet:contract": "TEST_SETUP_FILE=../ui/e2e/.devnet.json ADMIN_SECRET_FILE=../ui/e2e/.admin-secret.txt tsx src/deploy.ts",
     "hrdf": "tsx src/hrdf/main.ts",
+    "clinic-hub": "tsx src/clinic-hub/main.ts",
     "deploy": "tsx src/deploy.ts"
   },
   "exports": {

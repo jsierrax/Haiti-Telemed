@@ -9,7 +9,7 @@ import type { Role } from "./vault";
 
 export const VIEWS = {
   admin: ["clinics", "researchers", "studies", "ledger"],
-  clinic: ["new", "today", "give", "all"],
+  clinic: ["new", "stations", "today", "give", "all"],
   patient: ["card", "visits", "consents", "requests"],
   researcher: ["new", "answers", "waiting", "files"],
 } as const satisfies Record<Role, readonly string[]>;
@@ -18,7 +18,13 @@ export type ViewOf<R extends Role> = (typeof VIEWS)[R][number] | "activity";
 
 export const ICONS: { [R in Role]: Record<(typeof VIEWS)[R][number], IsoName> } = {
   admin: { clinics: "house", researchers: "target", studies: "folder", ledger: "chart-column" },
-  clinic: { new: "file-up", today: "calendar-days", give: "inbox", all: "list-checks" },
+  clinic: {
+    new: "file-up",
+    stations: "target",
+    today: "calendar-days",
+    give: "inbox",
+    all: "list-checks",
+  },
   patient: { card: "hash", visits: "calendar-days", consents: "shield-check", requests: "inbox" },
   researcher: { new: "file-up", answers: "list-checks", waiting: "history", files: "file-text" },
 };

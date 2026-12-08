@@ -167,7 +167,7 @@
 
 .sidebar__cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -175,6 +175,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  min-width: 0;
   height: 3.75rem;
   padding: 0.5625rem 0.6875rem 0.5rem;
   border-radius: var(--radius-lg);
