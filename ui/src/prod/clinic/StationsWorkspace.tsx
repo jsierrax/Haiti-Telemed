@@ -761,20 +761,25 @@ export default function StationsWorkspace({
     if (entries.length === 0) return null;
     return (
       <DetailSection title={t("station.audit.title")}>
-        <ul className="station-audit-inline" data-testid="station-audit">
-          {entries.map((s) => {
-            const label = t("station.audit.entry", {
-              station: t(`station.${s.role}`),
-              name: s.staffName,
-            });
-            return (
-              <li key={s.role} className="station-audit-pill" title={label}>
-                <span className="visually-hidden">{t(`station.${s.role}`)}: </span>
-                {s.staffName}
-              </li>
-            );
-          })}
-        </ul>
+        <div className={activeRole === "welcome" ? "station-audit-row" : undefined}>
+          <ul className="station-audit-inline" data-testid="station-audit">
+            {entries.map((s) => {
+              const label = t("station.audit.entry", {
+                station: t(`station.${s.role}`),
+                name: s.staffName,
+              });
+              return (
+                <li key={s.role} className="station-audit-pill" title={label}>
+                  <span className="visually-hidden">{t(`station.${s.role}`)}: </span>
+                  {s.staffName}
+                </li>
+              );
+            })}
+          </ul>
+          {activeRole === "welcome" && (
+            <p className="station-audit-note">{t("station.restricted")}</p>
+          )}
+        </div>
       </DetailSection>
     );
   };
@@ -855,14 +860,23 @@ export default function StationsWorkspace({
             </div>
           ) : (
             <div>
-              <dt>{t("shell.status")}</dt>
-              <dd>{t(`station.stage.${selectedDraft.stage}`)}</dd>
+              <dt>{t("station.shortLabel")}</dt>
+              <dd>{t(`station.short.${selectedDraft.stage}`)}</dd>
             </div>
           )}
-          <div>
-            <dt>{t("visit.date")}</dt>
-            <dd>{selectedDraft.checkIn.visitDate}</dd>
-          </div>
+          {activeRole === "welcome" && (selectedDraft.checkIn.age || selectedDraft.checkIn.sex) ? (
+            <div>
+              <dt>{t("station.ageSex")}</dt>
+              <dd>
+                {[selectedDraft.checkIn.age, selectedDraft.checkIn.sex].filter(Boolean).join(" · ")}
+              </dd>
+            </div>
+          ) : (
+            <div>
+              <dt>{t("visit.date")}</dt>
+              <dd>{selectedDraft.checkIn.visitDate}</dd>
+            </div>
+          )}
           <div>
             <dt>{t("station.pseudonym")}</dt>
             <dd className="mono" title={selectedDraft.patientRef}>
@@ -1227,11 +1241,11 @@ export default function StationsWorkspace({
         })}
       </ul>
 
-      <ViewLayout panel={detailPanel}>
-        {/* ======================== 1. WELCOME DESK ======================== */}
-        {activeRole === "welcome" && (
-          <>
-            <section className="station-card" aria-labelledby="checkin-heading">
+      {/* ======================== 1. WELCOME DESK ======================== */}
+      {activeRole === "welcome" && (
+        <div className="welcome-grid">
+          <div className="welcome-col">
+            <section className="station-card station-card--grow" aria-labelledby="checkin-heading">
               <h2 id="checkin-heading" className="heading">
                 {t("station.checkIn.title")}
               </h2>
@@ -1263,24 +1277,16 @@ export default function StationsWorkspace({
 
                 <div className="field">
                   <label htmlFor="checkin-card">{t("visit.pseudonym")}</label>
-                  <input
-                    id="checkin-card"
-                    className="input--wide"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={checkInCard}
-                    onChange={(e) => setCheckInCard(e.target.value)}
-                  />
-                  {scanningCheckIn ? (
-                    <QrScanner
-                      onText={(text) => {
-                        setScanningCheckIn(false);
-                        setCheckInCard(text.trim());
-                      }}
-                      onCancel={() => setScanningCheckIn(false)}
+                  <div className="welcome-input-row">
+                    <input
+                      id="checkin-card"
+                      className="input--wide"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={checkInCard}
+                      onChange={(e) => setCheckInCard(e.target.value)}
                     />
-                  ) : (
-                    <p className="actions-row">
+                    {!scanningCheckIn && (
                       <button
                         type="button"
                         className="bracketed"
@@ -1288,7 +1294,16 @@ export default function StationsWorkspace({
                       >
                         {t("visit.scanCard")}
                       </button>
-                    </p>
+                    )}
+                  </div>
+                  {scanningCheckIn && (
+                    <QrScanner
+                      onText={(text) => {
+                        setScanningCheckIn(false);
+                        setCheckInCard(text.trim());
+                      }}
+                      onCancel={() => setScanningCheckIn(false)}
+                    />
                   )}
                 </div>
 
@@ -1356,14 +1371,74 @@ export default function StationsWorkspace({
               </form>
             </section>
 
+            {/* Active drafts summary (least privilege: only ticket & stage) */}
+            {activeDrafts.length > 0 && (
+              <ItemSection title={t("station.allDrafts")} count={activeDrafts.length}>
+                {activeDrafts.map((d) => (
+                  <ItemRow
+                    key={d.id}
+                    testId="draft-row"
+                    state={isPartialDraft(d) ? "partial" : "todo"}
+                    title={`${d.checkIn.localId || d.id} (${d.id})`}
+                    stateText={t(`station.stage.${d.stage}`)}
+                    selected={selectedDraftId === d.id}
+                    onSelect={() => setSelectedDraftId(selectedDraftId === d.id ? null : d.id)}
+                    chips={<Chip kind="box">{t(`station.stage.${d.stage}`)}</Chip>}
+                  />
+                ))}
+              </ItemSection>
+            )}
+
+            {/* Clinic ID QR for first-time patients */}
+            {clinicId && (
+              <details className="form-section">
+                <summary className="form-section__summary">
+                  <span className="form-section__title">{t("station.checkIn.clinicQr")}</span>
+                </summary>
+                <div className="form-section__body">
+                  <QrTile
+                    value={toHex(clinicId)}
+                    label={t("clinic.qrLabel")}
+                    caption={t("clinic.giveId")}
+                  />
+                </div>
+              </details>
+            )}
+
+            {/* Checkout: recorded visits whose Visit Copy QR hasn't been given yet */}
+            {ungivenVisits.length > 0 && (
+              <ItemSection title={t("view.clinic.give")} count={ungivenVisits.length}>
+                {ungivenVisits.map((v) => (
+                  <div key={commitmentHex(v)} className="station-card">
+                    <p>
+                      <strong>{v.visit.patient.syntheticId}</strong> · {v.visit.visitDate}
+                    </p>
+                    <VisitCopyPanel bundle={v} encPub={visitKeys?.[commitmentHex(v)] ?? null} />
+                    <label className="check-row">
+                      <input
+                        type="checkbox"
+                        checked={givenSet.has(commitmentHex(v))}
+                        onChange={(e) => void onMarkGiven(v, e.target.checked)}
+                      />{" "}
+                      {t("clinic.given")}
+                    </label>
+                  </div>
+                ))}
+              </ItemSection>
+            )}
+          </div>
+
+          <div className="welcome-col">
+            {detailPanel}
+
             {/* Researcher Request QR Dispenser at the Welcome Desk */}
             {canUseDispenser(activeRole) && (
               <section
-                className="station-card"
+                className="station-card station-card--grow"
                 aria-labelledby="dispenser-heading"
                 data-testid="welcome-dispenser"
               >
-                <div className="station-card__head">
+                <div className="welcome-dispenser__head">
                   <h2 id="dispenser-heading" className="heading">
                     {t("dispenser.title")}
                   </h2>
@@ -1394,7 +1469,7 @@ export default function StationsWorkspace({
                 {!dispenserPack ? (
                   <p className="muted">{t("dispenser.empty")}</p>
                 ) : dispenserNext?.code ? (
-                  <div>
+                  <div className="welcome-dispenser__body">
                     <div className="station-card__head">
                       <strong>{dispenserPack.studyName}</strong>
                       <span data-testid="dispenser-remaining">
@@ -1434,376 +1509,312 @@ export default function StationsWorkspace({
                 )}
               </section>
             )}
+          </div>
+        </div>
+      )}
 
-            {/* Clinic ID QR for first-time patients */}
-            {clinicId && (
-              <details className="form-section">
-                <summary className="form-section__summary">
-                  <span className="form-section__title">{t("station.checkIn.clinicQr")}</span>
-                </summary>
-                <div className="form-section__body">
-                  <QrTile
-                    value={toHex(clinicId)}
-                    label={t("clinic.qrLabel")}
-                    caption={t("clinic.giveId")}
-                  />
-                </div>
-              </details>
-            )}
-
-            {/* Active drafts summary (least privilege: only ticket & stage) */}
-            {activeDrafts.length > 0 && (
-              <ItemSection title={t("station.allDrafts")} count={activeDrafts.length}>
-                {activeDrafts.map((d) => (
-                  <ItemRow
-                    key={d.id}
-                    testId="draft-row"
-                    state={isPartialDraft(d) ? "partial" : "todo"}
-                    title={`${d.checkIn.localId || d.id} (${d.id})`}
-                    stateText={t(`station.stage.${d.stage}`)}
-                    selected={selectedDraftId === d.id}
-                    onSelect={() => setSelectedDraftId(selectedDraftId === d.id ? null : d.id)}
-                    chips={<Chip kind="box">{t(`station.stage.${d.stage}`)}</Chip>}
-                  />
-                ))}
-              </ItemSection>
-            )}
-
-            {/* Checkout: recorded visits whose Visit Copy QR hasn't been given yet */}
-            {ungivenVisits.length > 0 && (
-              <ItemSection title={t("view.clinic.give")} count={ungivenVisits.length}>
-                {ungivenVisits.map((v) => (
-                  <div key={commitmentHex(v)} className="station-card">
-                    <p>
-                      <strong>{v.visit.patient.syntheticId}</strong> · {v.visit.visitDate}
-                    </p>
-                    <VisitCopyPanel bundle={v} encPub={visitKeys?.[commitmentHex(v)] ?? null} />
-                    <label className="check-row">
-                      <input
-                        type="checkbox"
-                        checked={givenSet.has(commitmentHex(v))}
-                        onChange={(e) => void onMarkGiven(v, e.target.checked)}
-                      />{" "}
-                      {t("clinic.given")}
-                    </label>
-                  </div>
-                ))}
-              </ItemSection>
-            )}
-          </>
-        )}
-
-        {/* ======================== 2–5. CLINICAL STATIONS ======================== */}
-        {activeRole !== "welcome" && (
-          <>
-            <ItemSection title={t("station.queue.title")} count={stationQueue.length}>
-              {stationQueue.length === 0 ? (
-                <p className="muted" data-testid="station-queue-empty">
-                  {t("station.queue.empty")}
-                </p>
-              ) : (
-                stationQueue.map((d) => (
-                  <ItemRow
-                    key={d.id}
-                    testId="station-draft-row"
-                    state={isPartialDraft(d) ? "partial" : "todo"}
-                    title={`${d.checkIn.localId || d.id} · ${d.checkIn.age || "?"} ${d.checkIn.sex || ""}`}
-                    stateText={
-                      isPartialDraft(d) ? t("station.partial") : t(`station.stage.${d.stage}`)
-                    }
-                    selected={selectedDraftId === d.id}
-                    onSelect={() => setSelectedDraftId(selectedDraftId === d.id ? null : d.id)}
-                    chips={
-                      <>
-                        <Chip mono>{d.id}</Chip>
-                        {isPartialDraft(d) && <Chip kind="box">{t("station.partial")}</Chip>}
-                        {canViewSection(activeRole, "triage") && d.triage.priority && (
-                          <StatusPill
-                            kind={d.triage.priority === "emergency" ? "danger" : "neutral"}
-                          >
-                            {t(`station.triage.priority.${d.triage.priority}`)}
-                          </StatusPill>
-                        )}
-                      </>
-                    }
-                  />
-                ))
-              )}
-            </ItemSection>
-
-            {/* 2. NURSE (CONSTANTS) FORM */}
-            {activeRole === "nurse" && selectedDraft && (
-              <section
-                className="station-card station-card--form"
-                aria-labelledby="nurse-form-heading"
-              >
-                <h2 id="nurse-form-heading" className="heading">
-                  {t("station.nurse.title")} — {selectedDraft.id}
-                </h2>
-                <div className="field-grid">
-                  {CONSTANTS_FIELDS.map((f) => (
-                    <div className="field" key={f.key}>
-                      <label htmlFor={`st-${f.key}`}>
-                        {t(`field.${f.key}` as ProdKey)} <span className="muted">({f.unit})</span>
-                      </label>
-                      <input
-                        id={`st-${f.key}`}
-                        inputMode="decimal"
-                        autoComplete="off"
-                        value={constantsForm[f.key as keyof ConstantsData] ?? ""}
-                        onChange={(e) =>
-                          setConstantsForm((prev) => ({ ...prev, [f.key]: e.target.value }))
-                        }
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div className="actions-row">
-                  <button
-                    type="button"
-                    className="bracketed"
-                    data-testid="nurse-save-partial"
-                    onClick={() => void saveNurse(false)}
-                  >
-                    {t("station.nurse.savePartial")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button--primary"
-                    data-testid="nurse-send-triage"
-                    onClick={() => void saveNurse(true)}
-                  >
-                    {t("station.nurse.send")}
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {/* 3. TRIAGE FORM */}
-            {activeRole === "triage" && selectedDraft && (
-              <section
-                className="station-card station-card--form"
-                aria-labelledby="triage-form-heading"
-              >
-                <h2 id="triage-form-heading" className="heading">
-                  {t("station.triage.title")} — {selectedDraft.id}
-                </h2>
-                <div className="field">
-                  <label htmlFor="triage-priority">{t("station.triage.priority")}</label>
-                  <select
-                    id="triage-priority"
-                    value={triageForm.priority}
-                    onChange={(e) =>
-                      setTriageForm((prev) => ({
-                        ...prev,
-                        priority: e.target.value as TriagePriority | "",
-                      }))
-                    }
-                  >
-                    <option value="">—</option>
-                    {TRIAGE_PRIORITIES.map((p) => (
-                      <option key={p} value={p}>
-                        {t(`station.triage.priority.${p}`)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="triage-complaint">{t("station.triage.complaint")}</label>
-                  <input
-                    id="triage-complaint"
-                    className="input--wide"
-                    value={triageForm.chiefComplaint}
-                    onChange={(e) =>
-                      setTriageForm((prev) => ({ ...prev, chiefComplaint: e.target.value }))
-                    }
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="triage-notes">{t("station.triage.notes")}</label>
-                  <textarea
-                    id="triage-notes"
-                    rows={2}
-                    value={triageForm.notes}
-                    onChange={(e) => setTriageForm((prev) => ({ ...prev, notes: e.target.value }))}
-                  />
-                </div>
-                <label className="check-row">
-                  <input
-                    type="checkbox"
-                    checked={triageForm.skipLabs}
-                    onChange={(e) =>
-                      setTriageForm((prev) => ({ ...prev, skipLabs: e.target.checked }))
-                    }
-                  />{" "}
-                  {t("station.triage.skipLabs")}
-                </label>
-                <p className="actions-row">
-                  <button
-                    type="button"
-                    className="button button--primary"
-                    data-testid="triage-advance"
-                    onClick={() => void saveTriage()}
-                  >
-                    {triageForm.skipLabs
-                      ? t("station.triage.sendDoctor")
-                      : t("station.triage.sendLabs")}
-                  </button>
-                </p>
-              </section>
-            )}
-
-            {/* 4. LABS FORM */}
-            {activeRole === "labs" && selectedDraft && (
-              <section
-                className="station-card station-card--form"
-                aria-labelledby="labs-form-heading"
-              >
-                <h2 id="labs-form-heading" className="heading">
-                  {t("station.labs.title")} — {selectedDraft.id}
-                </h2>
-                {latestVisitFor(visits, selectedDraft.patientCard, today()) && (
-                  <div className="notice notice--form" role="status">
-                    <p>{t("visit.reuseLabsHint")}</p>
-                    <button
-                      type="button"
-                      className="bracketed"
-                      onClick={() => {
-                        const prev = latestVisitFor(visits, selectedDraft.patientCard, today());
-                        if (!prev) return;
-                        const vals = labValuesOf(prev);
-                        setLabsForm((curr) => ({ ...curr, ...vals }));
-                      }}
-                    >
-                      {t("visit.reuseLabs")}
-                    </button>
-                  </div>
-                )}
-                <div className="field-grid">
-                  {LAB_FIELDS.map((f) => (
-                    <div className="field" key={f.key}>
-                      <label htmlFor={`st-${f.key}`}>
-                        {t(`field.${f.key}` as ProdKey)} <span className="muted">({f.unit})</span>
-                      </label>
-                      <input
-                        id={`st-${f.key}`}
-                        inputMode="decimal"
-                        autoComplete="off"
-                        value={String(labsForm[f.key as keyof Omit<LabsData, "partial">] ?? "")}
-                        onChange={(e) =>
-                          setLabsForm((prev) => ({ ...prev, [f.key]: e.target.value }))
-                        }
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div className="actions-row">
-                  <button
-                    type="button"
-                    className="bracketed"
-                    data-testid="labs-save-partial"
-                    onClick={() => void saveLabs(false)}
-                  >
-                    {t("station.labs.savePartial")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button--primary"
-                    data-testid="labs-send-doctor"
-                    onClick={() => void saveLabs(true)}
-                  >
-                    {t("station.labs.send")}
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {/* 5. DOCTOR FORM & SIGN-OFF */}
-            {activeRole === "doctor" && selectedDraft && (
-              <section
-                className="station-card station-card--form"
-                aria-labelledby="doctor-form-heading"
-              >
-                <h2 id="doctor-form-heading" className="heading">
-                  {t("station.doctor.title")} — {selectedDraft.id}
-                </h2>
-                <div className="field">
-                  <label htmlFor="doc-ecg">{t("visit.ecg")}</label>
-                  <textarea
-                    id="doc-ecg"
-                    rows={2}
-                    value={doctorForm.ecg}
-                    onChange={(e) => setDoctorForm((prev) => ({ ...prev, ecg: e.target.value }))}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="doc-otoscope">{t("visit.otoscope")}</label>
-                  <textarea
-                    id="doc-otoscope"
-                    rows={2}
-                    value={doctorForm.otoscope}
-                    onChange={(e) =>
-                      setDoctorForm((prev) => ({ ...prev, otoscope: e.target.value }))
-                    }
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="doc-clinical">{t("station.doctor.clinicalNotes")}</label>
-                  <textarea
-                    id="doc-clinical"
-                    rows={2}
-                    value={doctorForm.clinicalNotes}
-                    onChange={(e) =>
-                      setDoctorForm((prev) => ({ ...prev, clinicalNotes: e.target.value }))
-                    }
-                  />
-                </div>
-                {Object.keys(doctorProblems).length > 0 && (
-                  <div className="status status--error" role="alert" data-testid="doctor-problems">
-                    <p>{t("station.doctor.missingLabs")}</p>
-                    <ul className="fix-list">
-                      {Object.entries(doctorProblems).map(([fieldId, problem]) => (
-                        <li key={fieldId}>
-                          <strong>{visitFieldLabel(fieldId, t)}</strong>:{" "}
-                          {visitProblemText(fieldId, problem, t, lang)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                <Segmented
-                  name="station-doctor-prover"
-                  label={t("prover.legend")}
-                  value={prover}
-                  onChange={setProver}
-                  options={settings.provers.map((p) => ({
-                    value: p,
-                    label: t(`prover.${p}`),
-                    hint: t(`prover.${p}.hint`),
-                  }))}
+      {/* ======================== 2–5. CLINICAL STATIONS ======================== */}
+      {activeRole !== "welcome" && (
+        <ViewLayout panel={detailPanel}>
+          <ItemSection title={t("station.queue.title")} count={stationQueue.length}>
+            {stationQueue.length === 0 ? (
+              <p className="muted" data-testid="station-queue-empty">
+                {t("station.queue.empty")}
+              </p>
+            ) : (
+              stationQueue.map((d) => (
+                <ItemRow
+                  key={d.id}
+                  testId="station-draft-row"
+                  state={isPartialDraft(d) ? "partial" : "todo"}
+                  title={`${d.checkIn.localId || d.id} · ${d.checkIn.age || "?"} ${d.checkIn.sex || ""}`}
+                  stateText={
+                    isPartialDraft(d) ? t("station.partial") : t(`station.stage.${d.stage}`)
+                  }
+                  selected={selectedDraftId === d.id}
+                  onSelect={() => setSelectedDraftId(selectedDraftId === d.id ? null : d.id)}
+                  chips={
+                    <>
+                      <Chip mono>{d.id}</Chip>
+                      {isPartialDraft(d) && <Chip kind="box">{t("station.partial")}</Chip>}
+                      {canViewSection(activeRole, "triage") && d.triage.priority && (
+                        <StatusPill kind={d.triage.priority === "emergency" ? "danger" : "neutral"}>
+                          {t(`station.triage.priority.${d.triage.priority}`)}
+                        </StatusPill>
+                      )}
+                    </>
+                  }
                 />
-                <div className="actions-row">
+              ))
+            )}
+          </ItemSection>
+
+          {/* 2. NURSE (CONSTANTS) FORM */}
+          {activeRole === "nurse" && selectedDraft && (
+            <section
+              className="station-card station-card--form"
+              aria-labelledby="nurse-form-heading"
+            >
+              <h2 id="nurse-form-heading" className="heading">
+                {t("station.nurse.title")} — {selectedDraft.id}
+              </h2>
+              <div className="field-grid">
+                {CONSTANTS_FIELDS.map((f) => (
+                  <div className="field" key={f.key}>
+                    <label htmlFor={`st-${f.key}`}>
+                      {t(`field.${f.key}` as ProdKey)} <span className="muted">({f.unit})</span>
+                    </label>
+                    <input
+                      id={`st-${f.key}`}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={constantsForm[f.key as keyof ConstantsData] ?? ""}
+                      onChange={(e) =>
+                        setConstantsForm((prev) => ({ ...prev, [f.key]: e.target.value }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="actions-row">
+                <button
+                  type="button"
+                  className="bracketed"
+                  data-testid="nurse-save-partial"
+                  onClick={() => void saveNurse(false)}
+                >
+                  {t("station.nurse.savePartial")}
+                </button>
+                <button
+                  type="button"
+                  className="button button--primary"
+                  data-testid="nurse-send-triage"
+                  onClick={() => void saveNurse(true)}
+                >
+                  {t("station.nurse.send")}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* 3. TRIAGE FORM */}
+          {activeRole === "triage" && selectedDraft && (
+            <section
+              className="station-card station-card--form"
+              aria-labelledby="triage-form-heading"
+            >
+              <h2 id="triage-form-heading" className="heading">
+                {t("station.triage.title")} — {selectedDraft.id}
+              </h2>
+              <div className="field">
+                <label htmlFor="triage-priority">{t("station.triage.priority")}</label>
+                <select
+                  id="triage-priority"
+                  value={triageForm.priority}
+                  onChange={(e) =>
+                    setTriageForm((prev) => ({
+                      ...prev,
+                      priority: e.target.value as TriagePriority | "",
+                    }))
+                  }
+                >
+                  <option value="">—</option>
+                  {TRIAGE_PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {t(`station.triage.priority.${p}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="triage-complaint">{t("station.triage.complaint")}</label>
+                <input
+                  id="triage-complaint"
+                  className="input--wide"
+                  value={triageForm.chiefComplaint}
+                  onChange={(e) =>
+                    setTriageForm((prev) => ({ ...prev, chiefComplaint: e.target.value }))
+                  }
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="triage-notes">{t("station.triage.notes")}</label>
+                <textarea
+                  id="triage-notes"
+                  rows={2}
+                  value={triageForm.notes}
+                  onChange={(e) => setTriageForm((prev) => ({ ...prev, notes: e.target.value }))}
+                />
+              </div>
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={triageForm.skipLabs}
+                  onChange={(e) =>
+                    setTriageForm((prev) => ({ ...prev, skipLabs: e.target.checked }))
+                  }
+                />{" "}
+                {t("station.triage.skipLabs")}
+              </label>
+              <p className="actions-row">
+                <button
+                  type="button"
+                  className="button button--primary"
+                  data-testid="triage-advance"
+                  onClick={() => void saveTriage()}
+                >
+                  {triageForm.skipLabs
+                    ? t("station.triage.sendDoctor")
+                    : t("station.triage.sendLabs")}
+                </button>
+              </p>
+            </section>
+          )}
+
+          {/* 4. LABS FORM */}
+          {activeRole === "labs" && selectedDraft && (
+            <section
+              className="station-card station-card--form"
+              aria-labelledby="labs-form-heading"
+            >
+              <h2 id="labs-form-heading" className="heading">
+                {t("station.labs.title")} — {selectedDraft.id}
+              </h2>
+              {latestVisitFor(visits, selectedDraft.patientCard, today()) && (
+                <div className="notice notice--form" role="status">
+                  <p>{t("visit.reuseLabsHint")}</p>
                   <button
                     type="button"
                     className="bracketed"
-                    onClick={() => void saveDoctorDraft()}
+                    onClick={() => {
+                      const prev = latestVisitFor(visits, selectedDraft.patientCard, today());
+                      if (!prev) return;
+                      const vals = labValuesOf(prev);
+                      setLabsForm((curr) => ({ ...curr, ...vals }));
+                    }}
                   >
-                    {t("station.nurse.savePartial")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button--primary"
-                    data-testid="doctor-review-btn"
-                    onClick={() => void reviewDoctorDraft()}
-                  >
-                    {t("station.doctor.review")}
+                    {t("visit.reuseLabs")}
                   </button>
                 </div>
-              </section>
-            )}
-          </>
-        )}
-      </ViewLayout>
+              )}
+              <div className="field-grid">
+                {LAB_FIELDS.map((f) => (
+                  <div className="field" key={f.key}>
+                    <label htmlFor={`st-${f.key}`}>
+                      {t(`field.${f.key}` as ProdKey)} <span className="muted">({f.unit})</span>
+                    </label>
+                    <input
+                      id={`st-${f.key}`}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={String(labsForm[f.key as keyof Omit<LabsData, "partial">] ?? "")}
+                      onChange={(e) =>
+                        setLabsForm((prev) => ({ ...prev, [f.key]: e.target.value }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="actions-row">
+                <button
+                  type="button"
+                  className="bracketed"
+                  data-testid="labs-save-partial"
+                  onClick={() => void saveLabs(false)}
+                >
+                  {t("station.labs.savePartial")}
+                </button>
+                <button
+                  type="button"
+                  className="button button--primary"
+                  data-testid="labs-send-doctor"
+                  onClick={() => void saveLabs(true)}
+                >
+                  {t("station.labs.send")}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* 5. DOCTOR FORM & SIGN-OFF */}
+          {activeRole === "doctor" && selectedDraft && (
+            <section
+              className="station-card station-card--form"
+              aria-labelledby="doctor-form-heading"
+            >
+              <h2 id="doctor-form-heading" className="heading">
+                {t("station.doctor.title")} — {selectedDraft.id}
+              </h2>
+              <div className="field">
+                <label htmlFor="doc-ecg">{t("visit.ecg")}</label>
+                <textarea
+                  id="doc-ecg"
+                  rows={2}
+                  value={doctorForm.ecg}
+                  onChange={(e) => setDoctorForm((prev) => ({ ...prev, ecg: e.target.value }))}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="doc-otoscope">{t("visit.otoscope")}</label>
+                <textarea
+                  id="doc-otoscope"
+                  rows={2}
+                  value={doctorForm.otoscope}
+                  onChange={(e) => setDoctorForm((prev) => ({ ...prev, otoscope: e.target.value }))}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="doc-clinical">{t("station.doctor.clinicalNotes")}</label>
+                <textarea
+                  id="doc-clinical"
+                  rows={2}
+                  value={doctorForm.clinicalNotes}
+                  onChange={(e) =>
+                    setDoctorForm((prev) => ({ ...prev, clinicalNotes: e.target.value }))
+                  }
+                />
+              </div>
+              {Object.keys(doctorProblems).length > 0 && (
+                <div className="status status--error" role="alert" data-testid="doctor-problems">
+                  <p>{t("station.doctor.missingLabs")}</p>
+                  <ul className="fix-list">
+                    {Object.entries(doctorProblems).map(([fieldId, problem]) => (
+                      <li key={fieldId}>
+                        <strong>{visitFieldLabel(fieldId, t)}</strong>:{" "}
+                        {visitProblemText(fieldId, problem, t, lang)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <Segmented
+                name="station-doctor-prover"
+                label={t("prover.legend")}
+                value={prover}
+                onChange={setProver}
+                options={settings.provers.map((p) => ({
+                  value: p,
+                  label: t(`prover.${p}`),
+                  hint: t(`prover.${p}.hint`),
+                }))}
+              />
+              <div className="actions-row">
+                <button type="button" className="bracketed" onClick={() => void saveDoctorDraft()}>
+                  {t("station.nurse.savePartial")}
+                </button>
+                <button
+                  type="button"
+                  className="button button--primary"
+                  data-testid="doctor-review-btn"
+                  onClick={() => void reviewDoctorDraft()}
+                >
+                  {t("station.doctor.review")}
+                </button>
+              </div>
+            </section>
+          )}
+        </ViewLayout>
+      )}
     </div>
   );
 }

@@ -328,6 +328,112 @@
   gap: var(--space-2);
 }
 
+/* Balanced two-column Welcome Desk layout (Check-in on left, Selected draft + QR Dispenser on right) */
+.welcome-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 64.0625rem) {
+  .welcome-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(24rem, 1fr);
+    align-items: stretch;
+    gap: var(--space-5);
+  }
+}
+
+.welcome-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.welcome-col > .station-card,
+.welcome-col > .item-section,
+.welcome-col > details.form-section {
+  margin: 0;
+}
+
+.welcome-col > .station-card--grow {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.welcome-col > .station-card--grow > form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.welcome-col > .station-card--grow > form > .primary-row,
+.welcome-col .welcome-dispenser__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.welcome-col .welcome-dispenser__body > .actions-row:last-child {
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+
+.welcome-col > .detail-panel {
+  position: static;
+  max-height: none;
+  padding: var(--space-3) var(--space-4);
+}
+
+.welcome-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.welcome-input-row > input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.welcome-dispenser__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2);
+}
+
+.welcome-dispenser__head h2 {
+  margin: 0;
+  min-width: 0;
+}
+
+.welcome-dispenser__head label.bracketed {
+  flex: none;
+  white-space: nowrap;
+}
+
+.station-audit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.station-audit-row .station-audit-inline {
+  margin-bottom: 0;
+}
+
+.station-audit-note {
+  margin: 0;
+  font-size: 0.71875rem;
+  color: var(--muted);
+}
+
 @media (max-width: 40rem) {
   .station-props {
     grid-template-columns: repeat(2, minmax(0, 1fr));
