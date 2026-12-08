@@ -10,6 +10,8 @@ import { useAction } from "../action";
 import { stepsOf } from "../actionSteps";
 import { activityOf } from "../activity";
 import { readUrlOf } from "../chain/read";
+import { VAULT_DRAFTS_KEY, type VisitDraft } from "../clinic/drafts";
+import StationsWorkspace from "../clinic/StationsWorkspace";
 import ActionStatus from "../components/ActionStatus";
 import QrScanner from "../components/QrScanner";
 import VisitCopyPanel from "../components/VisitCopyPanel";
@@ -111,6 +113,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const [scanningCard, setScanningCard] = useState(false);
   const [given, setGiven] = useVaultEntry<string[]>("clinic/given");
   const [givenNow, setGivenNow] = useState<string[] | null>(null);
+  const [drafts, setDrafts] = useVaultEntry<VisitDraft[]>(VAULT_DRAFTS_KEY);
   const view = useView("clinic");
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -707,6 +710,35 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
         )}
       </ViewLayout>
     );
+  } else if (view === "stations") {
+    body = (
+      <StationsWorkspace
+        settings={settings}
+        site={identity?.site ?? CLINICS[0]}
+        clinicId={clinicId}
+        clinicSecret={identity?.secret ?? null}
+        registered={registered}
+        connection={connection}
+        readUrl={readUrl}
+        ledger={ledger}
+        prover={prover}
+        setProver={setProver}
+        action={action}
+        visits={visits ?? []}
+        visitKeys={visitKeys ?? null}
+        givenSet={givenSet}
+        drafts={drafts ?? []}
+        onDraftsChange={setDrafts}
+        onMarkGiven={markGiven}
+        onVisitRecorded={async (bundle, encPub) => {
+          await setVisits([...(visits ?? []), bundle]);
+          if (encPub) {
+            await setVisitKeys({ ...(visitKeys ?? {}), [commitmentHex(bundle)]: encPub });
+          }
+        }}
+        onRefreshLedger={refresh}
+      />
+    );
   } else if (view === "activity") {
     body = (
       <ActivityList
@@ -740,11 +772,13 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
 
   const LEDES: Record<typeof view, ProdKey> = {
     new: "clinic.lede",
+    stations: "clinic.stations.lede",
     today: "clinic.visitsPrivate",
     give: "clinic.give.lede",
     all: "clinic.visitsPrivate",
     activity: "activity.lede",
   };
+  const activeDraftCount = (drafts ?? []).filter((d) => d.stage !== "recorded").length;
 
   return (
     <RoleLayout
@@ -752,6 +786,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
         <Sidebar
           party="clinic"
           counts={{
+            stations: activeDraftCount,
             today: ofToday.length,
             give: toGive.length,
             all: all.length,

@@ -503,6 +503,12 @@ kbd {
   color: var(--danger);
 }
 
+/* Partial draft: half-filled in the text colour. */
+.ring--partial {
+  border-color: var(--text);
+  color: var(--text);
+}
+
 /* In progress: an arc that turns; still for people who ask for less motion. */
 .ring--active {
   border-color: var(--tint-2);

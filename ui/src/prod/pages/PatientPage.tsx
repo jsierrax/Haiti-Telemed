@@ -7,6 +7,7 @@ import { stepsOf } from "../actionSteps";
 import { activityOf } from "../activity";
 import { answeredVisit } from "../answers";
 import { readUrlOf } from "../chain/read";
+import "../clinic/stations.css";
 import ActionStatus from "../components/ActionStatus";
 import QrScanner from "../components/QrScanner";
 import { useHistory } from "../history";
@@ -15,11 +16,13 @@ import { inspectorItems } from "../inspectorItems";
 import { defaultPayer, payersFor } from "../PayerChoice";
 import { defaultProver } from "../ProverChoice";
 import { downloadText } from "../proofFile";
+import { parseQrPayload } from "../qrRouter";
+import { hrefOf } from "../router";
 import type { Payer, Prover, Settings } from "../settings";
 import BottomBar from "../shell/BottomBar";
 import RoleLayout from "../shell/RoleLayout";
 import Sidebar from "../shell/Sidebar";
-import { useLedger, useVaultEntry } from "../store";
+import { lockRole, useLedger, useVaultEntry } from "../store";
 import { studyNameOf } from "../studies";
 import ActivityList from "../ui/ActivityList";
 import Chip from "../ui/Chip";
@@ -48,6 +51,7 @@ import WalletPanel from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
 
 type Received = "added" | "known" | "other patient" | "not a copy" | "wrong passphrase";
+type PendingRequest = { readonly code: string; readonly study: string; readonly savedAt: string };
 
 /**
  * The patient's page, which needs no wallet: their card, their visits, their consents, and
@@ -67,6 +71,8 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   } = useLedger(readUrl, settings.contractAddress);
   const [secret, setSecret] = useVaultEntry<Uint8Array>("patient/secret");
   const [visits, setVisits] = useVaultEntry<VisitBundle[]>("patient/visits");
+  const [pendingRequests, setPendingRequests] =
+    useVaultEntry<PendingRequest[]>("patient/pendingRequests");
   const [prover, setProver] = useState<Prover>(defaultProver(settings.provers));
   const consentPayers = payersFor(settings.payers, false);
   const answerPayers = payersFor(settings.payers, true);
@@ -79,7 +85,10 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   const [last, setLast] = useState<"consent" | "inline-consent" | "answer" | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const [scanning, setScanning] = useState<"clinic" | "visit" | "request" | null>(null);
+  const [scanning, setScanning] = useState<"unified" | "clinic" | "visit" | "request" | null>(null);
+  const [scanNotice, setScanNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [guestMode, setGuestMode] = useState(false);
+  const [pendingSavedNotice, setPendingSavedNotice] = useState(false);
   const [cardClinic, setCardClinic] = useState("");
   const [received, setReceived] = useState<Received | null>(null);
   const [pendingCopy, setPendingCopy] = useState<PassphraseCopy | null>(null);
@@ -93,8 +102,45 @@ export default function PatientPage({ settings }: { settings: Settings }) {
     if (secret === null) void setSecret(crypto.getRandomValues(new Uint8Array(32)));
   }, [secret, setSecret]);
 
+  // Guest mode on a shared welcome-desk tablet: lock and clear automatically after 5 minutes idle.
+  useEffect(() => {
+    if (!guestMode) return;
+    const endGuest = () => {
+      setCardClinic("");
+      setCode("");
+      setCopyPassphrase("");
+      setPendingCopy(null);
+      setScanNotice(null);
+      setGuestMode(false);
+      lockRole("patient");
+    };
+    let timer = window.setTimeout(endGuest, 5 * 60_000);
+    const reset = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(endGuest, 5 * 60_000);
+    };
+    window.addEventListener("pointerdown", reset);
+    window.addEventListener("keydown", reset);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", reset);
+      window.removeEventListener("keydown", reset);
+    };
+  }, [guestMode]);
+
+  const finishGuestSession = () => {
+    setCardClinic("");
+    setCode("");
+    setCopyPassphrase("");
+    setPendingCopy(null);
+    setScanNotice(null);
+    setGuestMode(false);
+    lockRole("patient");
+  };
+
   // Each clinic sees a different pseudonym and per-clinic encryption key: unlinkable across clinics.
-  const clinicIdHex = cardClinic.trim().toLowerCase();
+  const rawClinic = cardClinic.trim().toLowerCase();
+  const clinicIdHex = rawClinic.startsWith("tsc1.") ? rawClinic.slice(5) : rawClinic;
   const clinicValid = /^[0-9a-f]{64}$/.test(clinicIdHex);
   const patientCard =
     secret && clinicValid
@@ -152,6 +198,52 @@ export default function PatientPage({ settings }: { settings: Settings }) {
     } finally {
       setUnlockingCopy(false);
     }
+  };
+
+  const savedPending = pendingRequests ?? [];
+
+  const savePendingRequest = async (reqCode: string, studyHex: string) => {
+    if (savedPending.some((p) => p.code === reqCode)) {
+      setPendingSavedNotice(true);
+      return;
+    }
+    const next: PendingRequest[] = [
+      ...savedPending,
+      { code: reqCode, study: studyHex, savedAt: new Date().toISOString() },
+    ];
+    await setPendingRequests(next);
+    setPendingSavedNotice(true);
+  };
+
+  const removePendingRequest = async (reqCode: string) => {
+    const next = savedPending.filter((p) => p.code !== reqCode);
+    await setPendingRequests(next);
+  };
+
+  const handleUnifiedScan = async (text: string) => {
+    setScanning(null);
+    setScanNotice(null);
+    setPendingSavedNotice(false);
+    const payload = parseQrPayload(text, "clinic");
+    if (payload.kind === "clinic") {
+      setCardClinic(payload.clinicId);
+      setScanNotice({ ok: true, text: t("patient.scan.routed.clinic") });
+      window.location.hash = hrefOf("patient", "card");
+      return;
+    }
+    if (payload.kind === "request") {
+      setCode(payload.code);
+      setScanNotice({ ok: true, text: t("patient.scan.routed.request") });
+      window.location.hash = hrefOf("patient", "requests");
+      return;
+    }
+    if (payload.kind === "visitCopy") {
+      await receive(payload.raw);
+      setScanNotice({ ok: true, text: t("patient.scan.routed.visit") });
+      window.location.hash = hrefOf("patient", "visits");
+      return;
+    }
+    setScanNotice({ ok: false, text: t("patient.scan.unknown") });
   };
 
   const openFile = async (file: File | undefined) => {
@@ -233,6 +325,10 @@ export default function PatientPage({ settings }: { settings: Settings }) {
       downloadText(JSON.stringify(done.proofFile), `answer-${request.study.slice(0, 8)}.json`);
     }
     if (done) {
+      const normalizedCode = `tsr1.${request.study}.${request.requestSecret}`;
+      if (savedPending.some((p) => p.code === normalizedCode)) {
+        await removePendingRequest(normalizedCode);
+      }
       if (done.ledger) setLedger(done.ledger);
       refresh();
     }
@@ -446,6 +542,23 @@ export default function PatientPage({ settings }: { settings: Settings }) {
             >
               {t(`patient.received.${received}`)}
             </p>
+          )}
+          {myVisits.length > 0 && savedPending.length > 0 && (
+            <div className="pending-banner" role="status" data-testid="pending-ready-banner">
+              <span>{t("patient.pending.banner", { count: savedPending.length })}</span>
+              <button
+                type="button"
+                className="button button--primary"
+                data-testid="pending-answer-now"
+                onClick={() => {
+                  const first = savedPending[0];
+                  if (first) setCode(first.code);
+                  window.location.hash = hrefOf("patient", "requests");
+                }}
+              >
+                {t("patient.pending.answerNow")}
+              </button>
+            </div>
           )}
         </section>
 
@@ -668,6 +781,29 @@ export default function PatientPage({ settings }: { settings: Settings }) {
                         : t("patient.answer.ready")
                   }
                 />
+                {myVisits.length === 0 && (
+                  <div className="notice notice--form" role="note" data-testid="pending-save-box">
+                    <p>{t("patient.pending.hint")}</p>
+                    <button
+                      type="button"
+                      className="button button--primary"
+                      data-testid="save-pending-request"
+                      onClick={() =>
+                        void savePendingRequest(
+                          `tsr1.${request.study}.${request.requestSecret}`,
+                          request.study,
+                        )
+                      }
+                    >
+                      {t("patient.pending.save")}
+                    </button>
+                    {pendingSavedNotice && (
+                      <p className="status" role="status" data-testid="pending-saved-status">
+                        {t("patient.pending.saved")}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <PrimaryButton
                   disabled={busy || myVisits.length === 0 || needsWallet(answerPayer)}
                   onPress={() => void sendAnswer()}
@@ -698,6 +834,35 @@ export default function PatientPage({ settings }: { settings: Settings }) {
             ) : (
               <ActionStatus {...answer} network={settings.networkId} />
             )}
+          </section>
+        )}
+        {savedPending.length > 0 && (
+          <section className="section" aria-labelledby="pending-requests-heading">
+            <h2 id="pending-requests-heading" className="heading-sm">
+              {t("patient.pending.title")}
+            </h2>
+            <ul className="item-list" data-testid="pending-requests-list">
+              {savedPending.map((p) => (
+                <ItemRow
+                  key={p.code}
+                  testId="pending-request-row"
+                  state={myVisits.length > 0 ? "partial" : "todo"}
+                  title={studyNameOf(fromHex(p.study))}
+                  stateText={t("patient.pending.title")}
+                  onSelect={() => setCode(p.code)}
+                  chips={<Chip mono>{`${p.code.slice(0, 12)}…`}</Chip>}
+                  end={
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => void removePendingRequest(p.code)}
+                    >
+                      {t("patient.pending.remove")}
+                    </button>
+                  }
+                />
+              ))}
+            </ul>
           </section>
         )}
       </ViewLayout>
@@ -745,6 +910,7 @@ export default function PatientPage({ settings }: { settings: Settings }) {
           counts={{
             visits: myVisits.length,
             consents: consented,
+            ...(savedPending.length > 0 ? { requests: savedPending.length } : {}),
             activity: history.length,
           }}
           studies={studies.map(([id]) => ({ id: toHex(id), name: studyNameOf(id) }))}
@@ -759,6 +925,68 @@ export default function PatientPage({ settings }: { settings: Settings }) {
         title={t(viewKey("patient", view))}
         lede={LEDES[view] ? t(LEDES[view]) : undefined}
       />
+      {guestMode && (
+        <section
+          className="guest-banner"
+          aria-label={t("patient.guest.start")}
+          data-testid="patient-guest-banner"
+        >
+          <span>{t("patient.guest.banner")}</span>
+          <button
+            type="button"
+            className="button button--primary"
+            data-testid="patient-guest-done"
+            onClick={finishGuestSession}
+          >
+            {t("patient.guest.done")}
+          </button>
+        </section>
+      )}
+      {secret && (
+        <div className="patient-scan-bar" data-testid="patient-scan-bar">
+          <div className="patient-scan-bar__main">
+            <button
+              type="button"
+              className="patient-scan-bar__btn"
+              data-testid="patient-unified-scan"
+              onClick={() => {
+                setScanNotice(null);
+                setScanning((s) => (s === "unified" ? null : "unified"));
+              }}
+            >
+              {t("patient.scan.button")}
+            </button>
+            <span className="muted">{t("patient.scan.hint")}</span>
+          </div>
+          {!guestMode && (
+            <button
+              type="button"
+              className="link-button"
+              data-testid="patient-guest-toggle"
+              onClick={() => setGuestMode(true)}
+            >
+              {t("patient.guest.start")}
+            </button>
+          )}
+        </div>
+      )}
+      {scanning === "unified" && (
+        <section className="station-card" aria-label={t("patient.scan.title")}>
+          <QrScanner
+            onText={(text) => void handleUnifiedScan(text)}
+            onCancel={() => setScanning(null)}
+          />
+        </section>
+      )}
+      {scanNotice && (
+        <p
+          className={scanNotice.ok ? "status" : "status status--error"}
+          role={scanNotice.ok ? "status" : "alert"}
+          data-testid="patient-scan-notice"
+        >
+          {scanNotice.text}
+        </p>
+      )}
       {!readUrl && (
         <p className="status status--error" role="alert">
           {t("patient.noReader")}
