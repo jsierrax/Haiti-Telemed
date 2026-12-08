@@ -209,6 +209,16 @@ const en = {
   "settings.problem.url": "not a web address.",
   "settings.problem.insecure url": "must use HTTPS, unless the service is on this computer.",
   "settings.problem.google client": "not a Google OAuth client ID (…apps.googleusercontent.com).",
+  "settings.problem.boolean": "must be true or false.",
+  "home.adminLink": "HRDF administrator",
+  "home.adminLinkHint": "Requires the contract's deployment secret.",
+  "gate.admin.hint":
+    "Only HRDF's deployment administrator can create this vault. Enter the contract's deployment secret — it is verified against the sealed administrator hash on the ledger before creating the vault.",
+  "gate.admin.needReader":
+    "Connect a Midnight wallet first so this page can check your deployment secret against the ledger.",
+  "admin.disabled.title": "Administrator access is disabled on this site",
+  "admin.disabled.hint":
+    "This public deployment serves patients, clinics and researchers only. Use HRDF's dedicated administrator address to register clinics, approve researchers or open studies.",
 
   "wallet.title": "Wallet",
   "wallet.none":
@@ -1062,6 +1072,16 @@ const fr: Record<ProdKey, string> = {
     "doit utiliser HTTPS, sauf si le service est sur cet ordinateur.",
   "settings.problem.google client":
     "n'est pas un identifiant de client OAuth Google (…apps.googleusercontent.com).",
+  "settings.problem.boolean": "doit être true ou false.",
+  "home.adminLink": "Administrateur HRDF",
+  "home.adminLinkHint": "Nécessite le secret de déploiement du contrat.",
+  "gate.admin.hint":
+    "Seul l'administrateur de déploiement de HRDF peut créer ce coffre. Saisissez le secret de déploiement du contrat : il est vérifié face au hachage scellé dans le registre avant toute création de coffre.",
+  "gate.admin.needReader":
+    "Connectez d'abord un portefeuille Midnight afin que cette page puisse vérifier votre secret de déploiement dans le registre.",
+  "admin.disabled.title": "L'accès administrateur est désactivé sur ce site",
+  "admin.disabled.hint":
+    "Ce site public sert uniquement les patients, les cliniques et les chercheurs. Utilisez l'adresse d'administration dédiée de HRDF pour enregistrer des cliniques, approuver des chercheurs ou ouvrir des études.",
 
   "wallet.title": "Portefeuille",
   "wallet.none":

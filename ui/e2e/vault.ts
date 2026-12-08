@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 
 /*
@@ -7,12 +8,33 @@ import { expect, type Page } from "@playwright/test";
 
 export const PASSPHRASE = "synthetic test passphrase";
 
+const DEVNET_SETUP = new URL("./.devnet.json", import.meta.url);
+
+function devnetAdminSecret(): string | null {
+  if (!existsSync(DEVNET_SETUP)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(DEVNET_SETUP, "utf8")) as { adminSecret?: string };
+    return typeof parsed.adminSecret === "string" ? parsed.adminSecret : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Makes or unlocks the vault of the party page open in `page`, in either language. */
-export async function openVault(page: Page, passphrase = PASSPHRASE): Promise<void> {
+export async function openVault(
+  page: Page,
+  passphrase = PASSPHRASE,
+  adminSecret?: string,
+): Promise<void> {
   const open = page.getByTestId("vault-open");
   const pass = page.locator("#gate-pass");
   await expect(open.or(pass).first()).toBeVisible({ timeout: 30_000 });
   if (await open.isVisible()) return;
+  const secretField = page.locator("#gate-admin-secret");
+  if (await secretField.isVisible()) {
+    const sk = adminSecret ?? devnetAdminSecret();
+    if (sk) await secretField.fill(sk);
+  }
   await pass.fill(passphrase);
   const again = page.locator("#gate-again");
   if (await again.isVisible()) await again.fill(passphrase);

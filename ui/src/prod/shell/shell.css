@@ -572,6 +572,44 @@ a.sidebar__row:hover {
   color: var(--muted);
 }
 
+.connect__admin {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-2);
+}
+
+.connect__admin-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-decoration: none;
+}
+
+.connect__admin-link:hover {
+  background: var(--tint);
+  color: var(--text);
+}
+
+.connect__admin-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.connect__admin-name {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.connect__admin-hint {
+  color: var(--muted);
+}
+
 .connected {
   display: flex;
   gap: var(--space-3);

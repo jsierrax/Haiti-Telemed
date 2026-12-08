@@ -8,7 +8,7 @@ import VaultStatus from "../VaultStatus";
 import { ROLE_ICONS } from "../views";
 import WalletPanel from "../WalletPanel";
 
-const PARTIES = ["admin", "clinic", "patient", "researcher"] as const;
+const PARTIES = ["patient", "clinic", "researcher"] as const;
 
 /**
  * The connect screen, after Metis's Preferences dialog (doc/comparisons/METIS_DESIGN.md): one
@@ -80,6 +80,22 @@ export default function HomePage({
                   </li>
                 ))}
               </ul>
+              {settings.adminEnabled && (
+                <div className="connect__admin">
+                  <a
+                    href={hrefOf("admin")}
+                    className="connect__admin-link"
+                    data-testid="admin-link"
+                  >
+                    <IsoIcon name={ROLE_ICONS.admin} />
+                    <span className="connect__admin-text">
+                      <span className="connect__admin-name">{t("home.adminLink")}</span>
+                      <span className="connect__admin-hint">{t("home.adminLinkHint")}</span>
+                    </span>
+                    <Icon name="chevron-right" />
+                  </a>
+                </div>
+              )}
             </>
           )}
         </section>

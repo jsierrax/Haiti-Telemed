@@ -30,6 +30,11 @@ export type Settings = {
    * Drive (backup/googleDrive.ts), or null: then only the backup file is offered.
    */
   readonly googleClientId: string | null;
+  /**
+   * Whether the HRDF administrator route (#/admin) is enabled in this build. Defaults to true; set
+   * VITE_ADMIN_ENABLED=false on public patient/clinic deployments to hide and disable #/admin.
+   */
+  readonly adminEnabled: boolean;
 };
 
 export type SettingName =
@@ -39,7 +44,8 @@ export type SettingName =
   | "VITE_PAYERS"
   | "VITE_HRDF_SERVICE"
   | "VITE_ZK_URL"
-  | "VITE_GOOGLE_CLIENT_ID";
+  | "VITE_GOOGLE_CLIENT_ID"
+  | "VITE_ADMIN_ENABLED";
 
 export type SettingProblem =
   | "missing"
@@ -50,7 +56,8 @@ export type SettingProblem =
   | "empty list"
   | "url"
   | "insecure url"
-  | "google client";
+  | "google client"
+  | "boolean";
 
 export type SettingError = { readonly name: SettingName; readonly problem: SettingProblem };
 
@@ -150,6 +157,14 @@ export function readSettings(env: Env): SettingsResult {
     else errors.push({ name: "VITE_GOOGLE_CLIENT_ID", problem: "google client" });
   }
 
+  // Optional: disable the HRDF administrator route on public patient/clinic builds.
+  const rawAdmin = get("VITE_ADMIN_ENABLED").toLowerCase();
+  let adminEnabled = true;
+  if (rawAdmin === "false") adminEnabled = false;
+  else if (rawAdmin !== "" && rawAdmin !== "true") {
+    errors.push({ name: "VITE_ADMIN_ENABLED", problem: "boolean" });
+  }
+
   if (errors.length > 0 || !provers.ok || !payers.ok) return { ok: false, errors };
   return {
     ok: true,
@@ -161,6 +176,7 @@ export function readSettings(env: Env): SettingsResult {
       hrdfService: needsService ? hrdfService : null,
       zkUrl,
       googleClientId,
+      adminEnabled,
     },
   };
 }
@@ -175,4 +191,5 @@ export const buildSettings = (): SettingsResult =>
     VITE_HRDF_SERVICE: import.meta.env.VITE_HRDF_SERVICE,
     VITE_ZK_URL: import.meta.env.VITE_ZK_URL,
     VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+    VITE_ADMIN_ENABLED: import.meta.env.VITE_ADMIN_ENABLED,
   });

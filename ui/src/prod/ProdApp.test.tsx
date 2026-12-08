@@ -48,6 +48,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   delete (globalThis as { midnight?: unknown }).midnight;
+  window.location.hash = "#/";
   act(() => setConnection(null));
 });
 
@@ -134,17 +135,37 @@ describe("production page", () => {
     expect((await screen.findByTestId("vault-ready")).textContent).toContain("0 entries stored.");
   });
 
-  it("links each party's page", () => {
+  it("links the public party pages and shows the HRDF administrator link separately", () => {
     render(<ProdApp settings={settings} />);
     const parties = screen.getByRole("heading", { name: "Who are you?" })
       .parentElement as HTMLElement;
-    const links = within(parties).getAllByRole("link");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual([
-      "#/admin",
-      "#/clinic",
+    const rows = parties.querySelectorAll("a.role-row");
+    expect([...rows].map((a) => a.getAttribute("href"))).toEqual([
       "#/patient",
+      "#/clinic",
       "#/researcher",
     ]);
+    const adminLink = within(parties).getByTestId("admin-link");
+    expect(adminLink.getAttribute("href")).toBe("#/admin");
+  });
+
+  it("hides the admin link and disables #/admin when VITE_ADMIN_ENABLED is false", () => {
+    const publicOnly = readSettings({
+      VITE_CONTRACT_ADDRESS: "ab411245a0dd7bc0721a388b07441d3b4e49303b324222d539c113d291ac3b38",
+      VITE_NETWORK_ID: "undeployed",
+      VITE_PAYERS: "own",
+      VITE_ADMIN_ENABLED: "false",
+    });
+    window.location.hash = "#/";
+    const { unmount } = render(<ProdApp settings={publicOnly} />);
+    expect(screen.queryByTestId("admin-link")).toBeNull();
+    unmount();
+
+    window.location.hash = "#/admin";
+    render(<ProdApp settings={publicOnly} />);
+    expect(screen.getByTestId("admin-disabled").textContent).toContain(
+      "Administrator access is disabled on this site",
+    );
   });
 
   it("opens on the connect card: the name, the title's line, and the roles", () => {

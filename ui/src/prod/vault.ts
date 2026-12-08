@@ -420,12 +420,15 @@ export function readBackup(text: string, role: Role): Backup | null {
 
 /**
  * Makes `backup.role`'s vault again from a backup and its passphrase. The vault is locked with the
- * same passphrase. The role must have no vault in this browser.
+ * same passphrase. The role must have no vault in this browser. When `verify` is provided, it must
+ * accept the decrypted entries before the vault is created (used to verify an admin backup's secret
+ * against the contract's sealed administrator hash).
  */
 export async function restoreBackup(
   backup: Backup,
   passphrase: string,
   p?: VaultPlace,
+  verify?: (entries: Record<string, unknown>) => boolean,
 ): Promise<Vault> {
   const { subtle } = await place(p);
   const key = await deriveKey(subtle, passphrase, fromHex(backup.salt), backup.iterations);
@@ -434,6 +437,7 @@ export async function restoreBackup(
     data: fromHex(backup.data).buffer as ArrayBuffer,
   });
   if (entries === null) throw new VaultError("wrong", backup.role);
+  if (verify && !verify(entries)) throw new VaultError("backup", backup.role);
   const vault = await createRoleVault(backup.role, passphrase, p);
   for (const [name, value] of Object.entries(entries)) {
     if (roleOf(name) === backup.role) await vault.put(name, value);
