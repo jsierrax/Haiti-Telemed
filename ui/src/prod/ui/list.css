@@ -440,11 +440,53 @@ details.detail-section > summary {
   }
 }
 
-/* Small controls above a list: "Read the ledger again". */
+/* Small controls above a list: export bar and "Read the ledger again". */
 .view-tools {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  margin: 0 0 var(--space-2);
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.view-tools__end {
+  margin-left: auto;
+}
+
+.export-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.export-bar select {
+  min-height: 2.125rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.export-bar .bracketed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+@media (max-width: 40rem) {
+  .export-bar select,
+  .export-bar .bracketed {
+    min-height: var(--hit);
+  }
 }
 
 /* A checkbox with its sentence: "The patient has their copy". */
