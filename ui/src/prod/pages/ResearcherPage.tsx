@@ -14,6 +14,14 @@ import { inspectorItems } from "../inspectorItems";
 import { defaultProver } from "../ProverChoice";
 import { downloadText, readProofFile } from "../proofFile";
 import { makeRequestPack } from "../requestPack";
+import {
+  buildResearcherExport,
+  EXPORT_FORMATS,
+  type ExportAnswerRow,
+  type ExportFormat,
+  type ExportScope,
+  filterExportRows,
+} from "../researcherExport";
 import type { Prover, Settings } from "../settings";
 import RoleLayout from "../shell/RoleLayout";
 import Sidebar from "../shell/Sidebar";
@@ -88,6 +96,10 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     null,
   );
   const [packNotice, setPackNotice] = useState<string | null>(null);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("csv");
+  const [exportScope, setExportScope] = useState<ExportScope>("all");
+  const [exportStudy, setExportStudy] = useState<string>("all");
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [latest, setLatest] = useState<Request | null>(null);
 
   const [fileCheck, setFileCheck] = useState<{ ok: boolean; text: string } | null>(null);
@@ -302,6 +314,45 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
   for (const row of [...rows].reverse()) {
     byStudy.set(row.r.study, [...(byStudy.get(row.r.study) ?? []), row]);
   }
+  const thresholdByStudy = new Map<string, number>(
+    studies.map(([id, s]) => [toHex(id), Number(s.glucoseThreshold)]),
+  );
+
+  const exportAnswers = () => {
+    setExportNotice(null);
+    const allRows: ExportAnswerRow[] = rows.map((row) => ({
+      studyId: row.r.study,
+      studyName: studyNameOf(fromHex(row.r.study)),
+      glucoseThreshold: thresholdByStudy.get(row.r.study) ?? null,
+      requestKey: toHex(keyOf(row.r)),
+      status: row.status,
+      eligible: row.status === "yes" ? true : row.status === "no" ? false : null,
+      participant: row.participant,
+      openedAt: row.r.at,
+    }));
+    const studyFilter = exportStudy !== "all" && byStudy.has(exportStudy) ? exportStudy : null;
+    const filtered = filterExportRows(allRows, exportScope, studyFilter);
+    if (filtered.length === 0) {
+      setExportNotice(t("researcher.export.empty"));
+      return;
+    }
+    const studySlug = studyFilter
+      ? studyNameOf(fromHex(studyFilter))
+      : byStudy.size === 1
+        ? studyNameOf(fromHex([...byStudy.keys()][0] ?? ""))
+        : undefined;
+    const artifact = buildResearcherExport(filtered, exportFormat, {
+      network: settings.networkId,
+      contract: settings.contractAddress,
+      scope: exportScope,
+      ...(studySlug ? { studySlug } : {}),
+    });
+    downloadText(artifact.content, artifact.fileName, artifact.mimeType);
+    setExportNotice(
+      t("researcher.export.done", { count: artifact.rowCount, file: artifact.fileName }),
+    );
+  };
+
   const chosen = rows.find((row) => row.r.requestSecret === selected) ?? null;
 
   /** A request as a row: its answer as a ring, the participant, when it was made. */
@@ -654,7 +705,59 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     body = (
       <ViewLayout panel={requestPanel}>
         <div className="view-tools">
-          <button type="button" className="link-button" onClick={refresh}>
+          {view === "answers" && rows.length > 0 && (
+            <fieldset
+              className="export-bar"
+              aria-label={t("researcher.export.label")}
+              data-testid="export-bar"
+            >
+              {byStudy.size > 1 && (
+                <select
+                  aria-label={t("researcher.export.study")}
+                  value={byStudy.has(exportStudy) ? exportStudy : "all"}
+                  onChange={(e) => setExportStudy(e.target.value)}
+                  data-testid="export-study"
+                >
+                  <option value="all">{t("researcher.export.study.all")}</option>
+                  {[...byStudy.keys()].map((s) => (
+                    <option key={s} value={s}>
+                      {studyNameOf(fromHex(s))}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <select
+                aria-label={t("researcher.export.scope")}
+                value={exportScope}
+                onChange={(e) => setExportScope(e.target.value as ExportScope)}
+                data-testid="export-scope"
+              >
+                <option value="all">{t("researcher.export.scope.all")}</option>
+                <option value="answered">{t("researcher.export.scope.answered")}</option>
+              </select>
+              <select
+                aria-label={t("researcher.export.format")}
+                value={exportFormat}
+                onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
+                data-testid="export-format"
+              >
+                {EXPORT_FORMATS.map((fmt) => (
+                  <option key={fmt} value={fmt}>
+                    {t(`researcher.export.format.${fmt}`)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="bracketed"
+                onClick={exportAnswers}
+                data-testid="export-answers"
+              >
+                <Icon name="download" /> {t("researcher.export.button")}
+              </button>
+            </fieldset>
+          )}
+          <button type="button" className="link-button view-tools__end" onClick={refresh}>
             {t("researcher.answers.refresh")}
           </button>
           {view === "waiting" &&
@@ -672,6 +775,11 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
                 </button>
               ))}
         </div>
+        {view === "answers" && exportNotice && (
+          <p className="status" role="status" data-testid="export-notice">
+            {exportNotice}
+          </p>
+        )}
         {view === "answers" && totals.size > 0 && (
           <ul className="totals" data-testid="researcher-totals">
             {[...totals].map(([s, tally]) => (

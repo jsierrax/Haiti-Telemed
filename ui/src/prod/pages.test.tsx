@@ -2,10 +2,11 @@ import "fake-indexeddb/auto";
 import { visitFromInput } from "@telesphoros/backend/data/entry";
 import { newBundle } from "@telesphoros/backend/storage/bundle";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "../lib/lang";
 import { parseRequestCode } from "../lib/requestCode";
 import { emptyVisit } from "../lib/visitForm";
+import * as indexer from "./chain/indexer";
 import LedgerPanel from "./components/LedgerPanel";
 import {
   GROUP_FIELDS,
@@ -21,12 +22,15 @@ import { translateProd } from "./i18n";
 import AdminPage from "./pages/AdminPage";
 import ClinicPage from "./pages/ClinicPage";
 import ResearcherPage, { requestCodeOf } from "./pages/ResearcherPage";
+import * as proofFile from "./proofFile";
 import { routeOf } from "./router";
 import { readSettings, type Settings } from "./settings";
 import { vault } from "./store";
 import { studyIdOf, studyNameOf } from "./studies";
 import { freshVaults } from "./testVaults";
+import { toHex } from "./vault";
 import { commitmentHex } from "./visitCopy";
+import { setConnection } from "./wallet";
 
 const result = readSettings({
   VITE_CONTRACT_ADDRESS: "ab".repeat(32),
@@ -41,7 +45,12 @@ beforeEach(async () => {
   setLang("en");
   await freshVaults();
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  window.location.hash = "#/";
+  act(() => setConnection(null));
+});
 
 describe("routes", () => {
   it("chooses the page from the address", () => {
@@ -120,6 +129,104 @@ describe("the researcher's page", () => {
       study: "ab".repeat(32),
       requestSecret: "cd".repeat(32),
     });
+  });
+
+  it("exports de-identified answers in CSV, JSON, and Markdown without leaking request secrets", async () => {
+    const { pureCircuits } = await import(
+      "@telesphoros/contract/managed/telesphoros/contract/index.js"
+    );
+    const studyBytes = studyIdOf("Glucose") as Uint8Array;
+    const studyHex = toHex(studyBytes);
+    const secretA = "aa".repeat(32);
+    const secretB = "bb".repeat(32);
+    const keyA = toHex(pureCircuits.requestKey(new Uint8Array(32).fill(0xaa), studyBytes));
+    const keyB = toHex(pureCircuits.requestKey(new Uint8Array(32).fill(0xbb), studyBytes));
+    const participantA = new Uint8Array(32).fill(0xe1);
+
+    const v = await vault("researcher");
+    await v.put("researcher/secret", new Uint8Array(32).fill(9));
+    await v.put("researcher/requests", [
+      { study: studyHex, requestSecret: secretA, at: "2026-12-09T03:41:00.000Z" },
+      { study: studyHex, requestSecret: secretB, at: "2026-12-09T05:24:00.000Z" },
+    ]);
+
+    const fakeLedger = {
+      studies: [[studyBytes, { glucoseThreshold: 140n }]],
+      researchers: { findPathForLeaf: () => null },
+      requests: {
+        member: (k: Uint8Array) => toHex(k) === keyA || toHex(k) === keyB,
+      },
+      answers: {
+        size: () => 1n,
+        member: (k: Uint8Array) => toHex(k) === keyA,
+        lookup: () => ({ study: studyBytes, participant: participantA, eligible: false }),
+      },
+    };
+    vi.spyOn(indexer, "readLedger").mockResolvedValue(fakeLedger as never);
+    const downloadSpy = vi.spyOn(proofFile, "downloadText").mockImplementation(() => {});
+
+    act(() =>
+      setConnection({
+        wallet: { key: "test", name: "Test wallet", apiVersion: "4.0.1" },
+        api: {} as never,
+        config: {
+          indexerUri: "http://127.0.0.1:8088/api/v4/graphql",
+          indexerWsUri: "ws://127.0.0.1:8088/api/v4/graphql/ws",
+          substrateNodeUri: "ws://127.0.0.1:9944",
+          networkId: "undeployed",
+        },
+        addresses: {
+          shielded: "s",
+          unshielded: "mn_addr_undeployed1xyz",
+          dust: "d",
+          coinPublicKey: "aa",
+          encryptionPublicKey: "bb",
+        },
+      }),
+    );
+
+    window.location.hash = "#/researcher/answers";
+    render(<ResearcherPage settings={settings} />);
+
+    await screen.findByTestId("export-bar");
+    // Wait for ledger answers to settle so row 1 is "no" and row 2 is "waiting".
+    await screen.findByText(/0 yes, 1 no, 1 waiting, 1 distinct participants/);
+
+    // 1. Default export: CSV, all rows (2 rows).
+    fireEvent.click(screen.getByTestId("export-answers"));
+    expect(downloadSpy).toHaveBeenCalledTimes(1);
+    const [csvText, csvName, csvMime] = downloadSpy.mock.calls[0] ?? [];
+    expect(csvName).toMatch(/^telesphoros-answers-glucose-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(csvMime).toBe("text/csv;charset=utf-8");
+    expect(csvText).toContain(keyA);
+    expect(csvText).toContain(keyB);
+    expect(csvText).not.toContain(secretA);
+    expect(csvText).not.toContain(secretB);
+    expect(screen.getByTestId("export-notice").textContent).toContain("Exported 2 row(s)");
+
+    // 2. Switch scope to "answered" and format to "json" (1 row).
+    fireEvent.change(screen.getByTestId("export-scope"), { target: { value: "answered" } });
+    fireEvent.change(screen.getByTestId("export-format"), { target: { value: "json" } });
+    fireEvent.click(screen.getByTestId("export-answers"));
+    expect(downloadSpy).toHaveBeenCalledTimes(2);
+    const [jsonText, jsonName, jsonMime] = downloadSpy.mock.calls[1] ?? [];
+    expect(jsonName).toMatch(/\.json$/);
+    expect(jsonMime).toBe("application/json;charset=utf-8");
+    const parsed = JSON.parse(jsonText ?? "{}") as { answers: { status: string }[] };
+    expect(parsed.answers).toHaveLength(1);
+    expect(parsed.answers[0]?.status).toBe("no");
+    expect(jsonText).not.toContain(secretA);
+    expect(screen.getByTestId("export-notice").textContent).toContain("Exported 1 row(s)");
+
+    // 3. Switch format to "md".
+    fireEvent.change(screen.getByTestId("export-format"), { target: { value: "md" } });
+    fireEvent.click(screen.getByTestId("export-answers"));
+    expect(downloadSpy).toHaveBeenCalledTimes(3);
+    const [mdText, mdName, mdMime] = downloadSpy.mock.calls[2] ?? [];
+    expect(mdName).toMatch(/\.md$/);
+    expect(mdMime).toBe("text/markdown;charset=utf-8");
+    expect(mdText).toContain("# Telesphoros Research Answers Export");
+    expect(mdText).toContain("| Glucose | >= 140 |");
   });
 });
 
