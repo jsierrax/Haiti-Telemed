@@ -20,3 +20,11 @@ export async function toView(page: Page, view: string): Promise<void> {
   }
   await page.waitForURL(new RegExp(`#/\\w+/${view}$`));
 }
+
+/** Unfolds any folded sections of the clinic's Quick visit form before filling their fields. */
+export async function openFormSections(page: Page): Promise<void> {
+  const closed = page.locator("form.visit-form details.form-section:not([open]) > summary");
+  while ((await closed.count()) > 0) {
+    await closed.first().click();
+  }
+}

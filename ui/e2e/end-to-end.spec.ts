@@ -8,7 +8,7 @@ import qrcode from "qrcode-generator";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 import { openVault, vaultEntry } from "./vault";
-import { toView } from "./views";
+import { openFormSections, toView } from "./views";
 
 /*
   Step 7 of doc/PREPROD_UI.md: the whole flow from the built production page, on the devnet, with
@@ -223,6 +223,7 @@ test.describe("end to end on the devnet", () => {
       // The clinic records the visit and shows the copy as a QR code.
       await expect(clinic.getByTestId("clinic-registered")).toBeVisible({ timeout: 60_000 });
       await clinic.getByRole("radio", { name: /HRDF's proving service/ }).check();
+      await openFormSections(clinic);
       await clinic.locator("#f-patientRef").fill(patientRef);
       await clinic.locator("#f-localId").fill("AQ-0300");
       await clinic.locator("#f-age").fill("62");

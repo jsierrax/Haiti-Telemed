@@ -842,6 +842,14 @@ kbd {
   font-weight: 600;
 }
 
+.form-section__heading {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
 .form-section__body {
   padding: 0 var(--space-4) var(--space-4);
 }
@@ -850,4 +858,16 @@ kbd {
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.form-section--card {
+  margin: 0 0 var(--space-4);
+}
+
+.form-section--card > .form-section__summary {
+  padding: var(--space-3) var(--space-6);
+}
+
+.form-section--card > .form-section__body {
+  padding: 0 var(--space-6) var(--space-6);
 }

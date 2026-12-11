@@ -9,7 +9,7 @@ import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 import { openVault } from "./vault";
-import { toView } from "./views";
+import { openFormSections, toView } from "./views";
 
 /*
   Step 4 of doc/PREPROD_UI.md, on the built page against the devnet: a patient without a wallet
@@ -204,6 +204,7 @@ test.describe("the patient's page on the devnet", () => {
       // The page reads the ledger again on its own (every 15 s): wait until it shows the registration.
       await expect(clinic.getByTestId("clinic-registered")).toBeVisible({ timeout: 60_000 });
       await clinic.getByRole("radio", { name: /HRDF's proving service/ }).check();
+      await openFormSections(clinic);
       await clinic.locator("#f-patientRef").fill(patientRef);
       await clinic.locator("#f-localId").fill("AQ-0100");
       await clinic.locator("#f-age").fill("58");

@@ -64,14 +64,17 @@ type Stage = "form" | "review" | "done";
 function FormSection({
   title,
   pill,
+  defaultOpen = false,
   children,
 }: {
   title: string;
   pill: ReactNode;
+  defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
-    <details className="form-section" open>
+    <details className="form-section" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="form-section__summary">
         <span className="form-section__title">{title}</span>
         {pill}
@@ -473,53 +476,72 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
       </DetailPanel>
     ) : null;
 
+  const standingPill =
+    ledger === null ? (
+      "…"
+    ) : registered ? (
+      <StatusPill kind="success">{t("clinic.pill.registered")}</StatusPill>
+    ) : (
+      <StatusPill kind="neutral">{t("clinic.pill.notRegistered")}</StatusPill>
+    );
+
   const standing = identity && clinicId && (
-    <section className="section" aria-labelledby="clinic-id-heading">
-      <h2 id="clinic-id-heading" className="heading">
-        {identity.site}
-      </h2>
-      {connection && (
-        <FieldRows
-          label={identity.site}
-          rows={[
-            {
-              label: t("wallet.title"),
-              value: shortAddress(connection.addresses.unshielded),
-              mono: true,
-              action: (
-                <ReconnectWalletButton networkId={settings.networkId} className="link-button" />
-              ),
-            },
-            {
-              label: t("clinic.status"),
-              value:
-                ledger === null ? (
-                  "…"
-                ) : registered ? (
-                  <span data-testid="clinic-registered">
-                    <StatusPill kind="success">{t("clinic.pill.registered")}</StatusPill>
-                  </span>
-                ) : (
-                  <span data-testid="clinic-not-registered">
-                    <StatusPill kind="neutral">{t("clinic.pill.notRegistered")}</StatusPill>
-                  </span>
+    <details
+      className="form-section form-section--card"
+      aria-labelledby="clinic-id-heading"
+      data-testid="clinic-standing"
+    >
+      <summary className="form-section__summary">
+        <h2 id="clinic-id-heading" className="form-section__heading">
+          {identity.site}
+        </h2>
+        {connection && (
+          <span
+            data-testid={
+              ledger === null
+                ? undefined
+                : registered
+                  ? "clinic-registered"
+                  : "clinic-not-registered"
+            }
+          >
+            {standingPill}
+          </span>
+        )}
+      </summary>
+      <div className="form-section__body">
+        {connection && (
+          <FieldRows
+            label={identity.site}
+            rows={[
+              {
+                label: t("wallet.title"),
+                value: shortAddress(connection.addresses.unshielded),
+                mono: true,
+                action: (
+                  <ReconnectWalletButton networkId={settings.networkId} className="link-button" />
                 ),
-            },
-          ]}
+              },
+              {
+                label: t("clinic.status"),
+                value: standingPill,
+              },
+            ]}
+          />
+        )}
+        <QrTile
+          value={toHex(clinicId)}
+          label={t("clinic.qrLabel")}
+          caption={t("clinic.giveId")}
+          textTestId="clinic-id"
         />
-      )}
-      <QrTile
-        value={toHex(clinicId)}
-        label={t("clinic.qrLabel")}
-        caption={t("clinic.giveId")}
-        textTestId="clinic-id"
-      />
-      {!registered && connection && (
-        <button type="button" className="bracketed" onClick={refresh}>
-          {t("clinic.checkAgain")}
-        </button>
-      )}
-    </section>
+        {!registered && connection && (
+          <button type="button" className="bracketed" onClick={refresh}>
+            {t("clinic.checkAgain")}
+          </button>
+        )}
+      </div>
+    </details>
   );
 
   const setupCard = identity === null && (
@@ -579,7 +601,12 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
               }}
             >
               {(["patient", "triage", "labs", "doctor"] as const).map((group) => (
-                <FormSection key={group} title={t(`visit.group.${group}`)} pill={pillOf(group)}>
+                <FormSection
+                  key={group}
+                  title={t(`visit.group.${group}`)}
+                  pill={pillOf(group)}
+                  defaultOpen={group === "patient"}
+                >
                   {group === "patient" && returningPatients.length > 0 && (
                     <div className="field">
                       <label htmlFor="returning-patient-pick">{t("visit.returningPick")}</label>

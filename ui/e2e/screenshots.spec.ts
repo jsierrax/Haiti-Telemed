@@ -9,7 +9,7 @@ import qrcode from "qrcode-generator";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 import { openVault } from "./vault";
-import { toView } from "./views";
+import { openFormSections, toView } from "./views";
 
 /*
   Screenshots of the production page for doc/SCREENSHOTS.md and doc/UX_FLOW.md, taken from the
@@ -201,6 +201,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
     const clinicId = (await clinic.getByTestId("clinic-id").textContent()) ?? "";
     await expect(clinic.getByTestId("clinic-not-registered")).toBeVisible();
+    await clinic.locator('[data-testid="clinic-standing"] > summary').click();
     await shot(clinic, "06-clinic-id-not-registered");
 
     // Each patient's card for that clinic: one on a phone, one on a computer.
@@ -237,6 +238,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await expect(clinic.getByTestId("clinic-registered")).toBeVisible({ timeout: 60_000 });
     await clinic.getByRole("radio", { name: /HRDF's proving service/ }).check();
     const fill = async (ref: string, localId: string, glucose: string) => {
+      await openFormSections(clinic);
       await clinic.locator("#f-patientRef").fill(ref);
       await clinic.locator("#f-localId").fill(localId);
       await clinic.locator("#f-age").fill("62");

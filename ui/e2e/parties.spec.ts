@@ -5,7 +5,7 @@ import { PNG } from "pngjs";
 import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
 import { installStandin } from "./standin";
 import { openVault } from "./vault";
-import { toView } from "./views";
+import { openFormSections, toView } from "./views";
 
 /*
   Step 3 of doc/PREPROD_UI.md, on the built page against the devnet: the administrator registers a
@@ -153,6 +153,7 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       await clinic.getByRole("radio", { name: /Le service de preuve de HRDF/ }).check();
       const patientRef = "a5".repeat(32);
       // A first try with mistakes: each is shown on its field.
+      await openFormSections(clinic);
       await clinic.locator("#f-glucose").fill("abc");
       await clinic.getByRole("button", { name: "Vérifier la consultation" }).click();
       await expect(clinic.locator("#e-glucose")).toHaveText(
@@ -260,6 +261,7 @@ test.describe("measuring a large circuit on the device", () => {
       // The page reads the ledger again on its own (every 15 s): wait until it shows the registration.
 
       await expect(clinic.getByTestId("clinic-registered")).toBeVisible({ timeout: 60_000 });
+      await openFormSections(clinic);
       await clinic.locator("#f-patientRef").fill("b6".repeat(32));
       await clinic.locator("#f-localId").fill("AQ-0043");
       await clinic.locator("#f-age").fill("63");

@@ -96,6 +96,61 @@ describe("the clinic's page", () => {
       Array.from(kept?.secret ?? [], (b) => b.toString(16).padStart(2, "0")).join(""),
     );
   });
+
+  it("folds the clinic card, triage, labs and doctor sections by default, leaving only patient open", async () => {
+    window.location.hash = "#/clinic/new";
+    await (await vault("clinic")).put("clinic/identity", {
+      secret: new Uint8Array(32).fill(7),
+      site: "Aquin Community Hospital",
+    });
+    vi.spyOn(indexer, "readLedger").mockResolvedValue({
+      clinics: { findPathForLeaf: () => ({ leaf: new Uint8Array(32), path: [] }) },
+    } as never);
+    act(() =>
+      setConnection({
+        wallet: { key: "test", name: "Test wallet", apiVersion: "4.0.1" },
+        api: {} as never,
+        config: {
+          indexerUri: "http://127.0.0.1:8088/api/v4/graphql",
+          indexerWsUri: "ws://127.0.0.1:8088/api/v4/graphql/ws",
+          substrateNodeUri: "ws://127.0.0.1:9944",
+          networkId: "undeployed",
+        },
+        addresses: {
+          shielded: "s",
+          unshielded: "mn_addr_preprod1pj0000000000d2wku",
+          dust: "d",
+          coinPublicKey: "aa",
+          encryptionPublicKey: "bb",
+        },
+      }),
+    );
+
+    const { container } = render(<ClinicPage settings={settings} />);
+    await screen.findByTestId("clinic-registered");
+
+    const standing = screen.getByTestId("clinic-standing") as HTMLDetailsElement;
+    expect(standing.tagName).toBe("DETAILS");
+    expect(standing.open).toBe(false);
+
+    const sectionOf = (title: string) => {
+      const summary = Array.from(container.querySelectorAll("form.visit-form summary")).find((el) =>
+        el.textContent?.includes(title),
+      );
+      expect(summary).toBeTruthy();
+      return summary?.parentElement as HTMLDetailsElement;
+    };
+
+    expect(sectionOf("1. Patient (nurse)").open).toBe(true);
+    expect(sectionOf("2. Triage").open).toBe(false);
+    expect(sectionOf("3. Labs").open).toBe(false);
+    expect(sectionOf("4. Doctor").open).toBe(false);
+
+    const triageSummary = sectionOf("2. Triage").querySelector("summary");
+    expect(triageSummary).toBeTruthy();
+    if (triageSummary) fireEvent.click(triageSummary);
+    expect(sectionOf("2. Triage").open).toBe(true);
+  });
 });
 
 describe("the researcher's page", () => {

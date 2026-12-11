@@ -8,7 +8,7 @@ import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 import { openVault } from "./vault";
-import { toView } from "./views";
+import { openFormSections, toView } from "./views";
 
 /*
   Step 5 of doc/PREPROD_UI.md, on the built page against the devnet: the researcher, in French,
@@ -115,6 +115,7 @@ test.describe("the researcher's page on the devnet", () => {
 
       await expect(clinic.getByTestId("clinic-registered")).toBeVisible({ timeout: 60_000 });
       await clinic.getByRole("radio", { name: /HRDF's proving service/ }).check();
+      await openFormSections(clinic);
       await clinic.locator("#f-patientRef").fill(patientRef);
       await clinic.locator("#f-localId").fill("AQ-0200");
       await clinic.locator("#f-age").fill("47");
