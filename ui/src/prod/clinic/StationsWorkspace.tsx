@@ -1245,6 +1245,22 @@ export default function StationsWorkspace({
       {activeRole === "welcome" && (
         <div className="welcome-grid">
           <div className="welcome-col">
+            {/* Step 1: Clinic ID QR for first-time patients (between Welcome desk tab and Check-in) */}
+            {clinicId && (
+              <details className="form-section">
+                <summary className="form-section__summary">
+                  <span className="form-section__title">{t("station.checkIn.clinicQr")}</span>
+                </summary>
+                <div className="form-section__body">
+                  <QrTile
+                    value={toHex(clinicId)}
+                    label={t("clinic.qrLabel")}
+                    caption={t("clinic.giveId")}
+                  />
+                </div>
+              </details>
+            )}
+
             <section className="station-card station-card--grow" aria-labelledby="checkin-heading">
               <h2 id="checkin-heading" className="heading">
                 {t("station.checkIn.title")}
@@ -1387,22 +1403,6 @@ export default function StationsWorkspace({
                   />
                 ))}
               </ItemSection>
-            )}
-
-            {/* Clinic ID QR for first-time patients */}
-            {clinicId && (
-              <details className="form-section">
-                <summary className="form-section__summary">
-                  <span className="form-section__title">{t("station.checkIn.clinicQr")}</span>
-                </summary>
-                <div className="form-section__body">
-                  <QrTile
-                    value={toHex(clinicId)}
-                    label={t("clinic.qrLabel")}
-                    caption={t("clinic.giveId")}
-                  />
-                </div>
-              </details>
             )}
 
             {/* Checkout: recorded visits whose Visit Copy QR hasn't been given yet */}

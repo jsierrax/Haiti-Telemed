@@ -80,6 +80,7 @@ describe("the administrator's page", () => {
 
 describe("the clinic's page", () => {
   it("creates the clinic's secret and shows its ID, in French", async () => {
+    window.location.hash = "#/clinic/new";
     act(() => setLang("fr"));
     render(<ClinicPage settings={settings} />);
     const site = await screen.findByLabelText("Quel site est-ce ?");

@@ -69,7 +69,7 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
     const wallet = await StandinWallet.create({ seed: GENESIS_SEED, live: true });
     try {
       // The clinic, in French: its secret and ID.
-      const clinic = await partyPage(browser, "fr", wallet, "/#/clinic");
+      const clinic = await partyPage(browser, "fr", wallet, "/#/clinic/new");
       await clinic.getByRole("button", { name: "Connecter", exact: true }).click();
       await clinic.getByLabel("Quel site est-ce ?").selectOption("Satellite clinic 2");
       await clinic.getByRole("button", { name: "Créer le secret de la clinique" }).click();
@@ -242,7 +242,7 @@ test.describe("measuring a large circuit on the device", () => {
     const { GENESIS_SEED } = await import("../../backend/src/midnight/network.ts");
     const wallet = await StandinWallet.create({ seed: GENESIS_SEED, live: true });
     try {
-      const clinic = await partyPage(browser, "en", wallet, "/#/clinic");
+      const clinic = await partyPage(browser, "en", wallet, "/#/clinic/new");
       await clinic.getByRole("button", { name: "Connect", exact: true }).click();
       await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 3");
       await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();

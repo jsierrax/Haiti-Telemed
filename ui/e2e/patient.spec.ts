@@ -160,7 +160,7 @@ test.describe("the patient's page on the devnet", () => {
     try {
       // 1. The clinic makes its secret; the patient opens the page: no wallet, a new secret, and
       // their card for that clinic, from the ID the clinic shows.
-      const clinic = await partyPage(browser, wallet, "/#/clinic");
+      const clinic = await partyPage(browser, wallet, "/#/clinic/new");
       await clinic.getByRole("button", { name: "Connect", exact: true }).click();
       await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 4");
       await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();

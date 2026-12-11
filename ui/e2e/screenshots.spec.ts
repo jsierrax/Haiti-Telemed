@@ -194,7 +194,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await shot(home, "02-home-wallet-connected");
 
     // The clinic sets up and shows its ID.
-    const clinic = await party("/#/clinic", "en");
+    const clinic = await party("/#/clinic/new", "en");
     await clinic.getByRole("button", { name: "Connect", exact: true }).click();
     await shot(clinic, "05-clinic-setup");
     await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 2");

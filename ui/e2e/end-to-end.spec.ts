@@ -184,7 +184,7 @@ test.describe("end to end on the devnet", () => {
 
     try {
       // The clinic sets up.
-      const clinic = await party("/#/clinic", "en");
+      const clinic = await party("/#/clinic/new", "en");
       await clinic.getByRole("button", { name: "Connect", exact: true }).click();
       await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 1");
       await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();

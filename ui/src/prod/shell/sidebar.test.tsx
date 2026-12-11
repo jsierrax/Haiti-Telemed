@@ -37,8 +37,8 @@ describe("views in the address", () => {
   });
 
   it("opens a role's first view when the address names none, or one it doesn't have", () => {
-    expect(viewFor("clinic", "")).toBe("new");
-    expect(viewFor("clinic", "answers")).toBe("new");
+    expect(viewFor("clinic", "")).toBe("stations");
+    expect(viewFor("clinic", "answers")).toBe("stations");
     expect(viewFor("researcher", "answers")).toBe("answers");
     expect(viewFor("patient", "activity")).toBe("activity");
   });
@@ -110,9 +110,10 @@ describe("Sidebar", () => {
     await go("#/clinic");
     render(<Sidebar party="clinic" />);
     expect(screen.getByRole("navigation", { name: "Vues" })).toBeTruthy();
-    expect(screen.getByTestId("view-new").textContent).toBe("Nouvelle consultation");
+    expect(screen.getByTestId("view-stations").textContent).toBe("Postes");
+    expect(screen.getByTestId("view-new").textContent).toBe("Saisie rapide");
     expect(screen.getByTestId("view-give").textContent).toBe("À remettre");
-    expect(screen.getByRole("link", { current: "page" }).textContent).toBe("Nouvelle consultation");
+    expect(screen.getByRole("link", { current: "page" }).textContent).toBe("Postes");
   });
 });
 

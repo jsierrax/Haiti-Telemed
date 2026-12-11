@@ -86,7 +86,7 @@ test.describe("the researcher's page on the devnet", () => {
     const wallet = await StandinWallet.create({ seed: GENESIS_SEED, live: true });
     try {
       // A patient, a registered clinic, a study, a visit and a consent.
-      const clinic = await partyPage(browser, wallet, "/#/clinic");
+      const clinic = await partyPage(browser, wallet, "/#/clinic/new");
       await clinic.getByRole("button", { name: "Connect", exact: true }).click();
       await clinic.getByLabel("Which site is this?").selectOption("Aquin Community Hospital");
       await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();

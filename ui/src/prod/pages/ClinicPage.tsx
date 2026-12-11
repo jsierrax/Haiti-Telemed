@@ -522,6 +522,34 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
     </section>
   );
 
+  const setupCard = identity === null && (
+    <section className="section" aria-labelledby="identity-heading">
+      <h2 id="identity-heading" className="heading">
+        {t("clinic.setup.title")}
+      </h2>
+      <p className="hint">{t("clinic.setup.hint")}</p>
+      <div className="field">
+        <label htmlFor="clinic-site">{t("clinic.setup.site")}</label>
+        <select id="clinic-site" value={site} onChange={(e) => setSite(e.target.value)}>
+          <option value="">—</option>
+          {CLINICS.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </div>
+      <button
+        type="button"
+        className="bracketed"
+        disabled={site === ""}
+        onClick={() => void createIdentity()}
+      >
+        {t("clinic.setup.create")}
+      </button>
+    </section>
+  );
+
   let body: ReactNode;
   if (view === "new") {
     body = (
@@ -532,33 +560,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
             <p className="notice">{t("clinic.needWallet")}</p>
           </>
         )}
-        {identity === null && (
-          <section className="section" aria-labelledby="identity-heading">
-            <h2 id="identity-heading" className="heading">
-              {t("clinic.setup.title")}
-            </h2>
-            <p className="hint">{t("clinic.setup.hint")}</p>
-            <div className="field">
-              <label htmlFor="clinic-site">{t("clinic.setup.site")}</label>
-              <select id="clinic-site" value={site} onChange={(e) => setSite(e.target.value)}>
-                <option value="">—</option>
-                {CLINICS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="button"
-              className="bracketed"
-              disabled={site === ""}
-              onClick={() => void createIdentity()}
-            >
-              {t("clinic.setup.create")}
-            </button>
-          </section>
-        )}
+        {setupCard}
         {standing}
         {canRecord && stage !== "done" && (
           <section className="section compose" aria-labelledby="visit-heading">
@@ -712,32 +714,35 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
     );
   } else if (view === "stations") {
     body = (
-      <StationsWorkspace
-        settings={settings}
-        site={identity?.site ?? CLINICS[0]}
-        clinicId={clinicId}
-        clinicSecret={identity?.secret ?? null}
-        registered={registered}
-        connection={connection}
-        readUrl={readUrl}
-        ledger={ledger}
-        prover={prover}
-        setProver={setProver}
-        action={action}
-        visits={visits ?? []}
-        visitKeys={visitKeys ?? null}
-        givenSet={givenSet}
-        drafts={drafts ?? []}
-        onDraftsChange={setDrafts}
-        onMarkGiven={markGiven}
-        onVisitRecorded={async (bundle, encPub) => {
-          await setVisits([...(visits ?? []), bundle]);
-          if (encPub) {
-            await setVisitKeys({ ...(visitKeys ?? {}), [commitmentHex(bundle)]: encPub });
-          }
-        }}
-        onRefreshLedger={refresh}
-      />
+      <>
+        {setupCard}
+        <StationsWorkspace
+          settings={settings}
+          site={identity?.site ?? CLINICS[0]}
+          clinicId={clinicId}
+          clinicSecret={identity?.secret ?? null}
+          registered={registered}
+          connection={connection}
+          readUrl={readUrl}
+          ledger={ledger}
+          prover={prover}
+          setProver={setProver}
+          action={action}
+          visits={visits ?? []}
+          visitKeys={visitKeys ?? null}
+          givenSet={givenSet}
+          drafts={drafts ?? []}
+          onDraftsChange={setDrafts}
+          onMarkGiven={markGiven}
+          onVisitRecorded={async (bundle, encPub) => {
+            await setVisits([...(visits ?? []), bundle]);
+            if (encPub) {
+              await setVisitKeys({ ...(visitKeys ?? {}), [commitmentHex(bundle)]: encPub });
+            }
+          }}
+          onRefreshLedger={refresh}
+        />
+      </>
     );
   } else if (view === "activity") {
     body = (

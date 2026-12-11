@@ -86,7 +86,7 @@ test.describe("Multi-station clinic workflow and welcome-desk researcher scan", 
     try {
       // --- 1. Clinic sets up site & opens Stations workspace ---
       const clinic = await clinicCtx.newPage();
-      await clinic.goto("/#/clinic");
+      await clinic.goto("/#/clinic/new");
       await openVault(clinic);
       await clinic.locator("#clinic-site").selectOption("Aquin Community Hospital");
       await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();

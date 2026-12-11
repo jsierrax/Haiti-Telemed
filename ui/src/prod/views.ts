@@ -9,7 +9,7 @@ import type { Role } from "./vault";
 
 export const VIEWS = {
   admin: ["clinics", "researchers", "studies", "ledger"],
-  clinic: ["new", "stations", "today", "give", "all"],
+  clinic: ["stations", "new", "today", "give", "all"],
   patient: ["card", "visits", "consents", "requests"],
   researcher: ["new", "answers", "waiting", "files"],
 } as const satisfies Record<Role, readonly string[]>;
