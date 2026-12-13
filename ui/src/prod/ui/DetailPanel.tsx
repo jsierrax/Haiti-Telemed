@@ -110,9 +110,22 @@ export function PropertyTiles({ items }: { items: readonly Property[] }) {
 }
 
 /** The list and, when a row is chosen, its panel beside it. */
-export function ViewLayout({ panel, children }: { panel?: ReactNode; children: ReactNode }) {
+export function ViewLayout({
+  panel,
+  centered = false,
+  children,
+}: {
+  panel?: ReactNode;
+  /** Center the primary column when there is only one section (no panel beside it). */
+  centered?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="view-layout" data-panel={panel ? true : undefined}>
+    <div
+      className="view-layout"
+      data-panel={panel ? true : undefined}
+      data-centered={centered ? true : undefined}
+    >
       <div className="view-layout__list">{children}</div>
       {panel}
     </div>

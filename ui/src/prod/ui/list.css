@@ -36,22 +36,38 @@
   color: var(--muted);
 }
 
-/* ---------- The list and its panel ---------- */
+/* ---------- The list and its panel, plus 1-section centered and 2-section split layouts ---------- */
 
 .view-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
+  gap: var(--space-5);
   align-items: start;
-}
-
-.view-layout[data-panel] {
-  grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
 }
 
 .view-layout__list {
   min-width: 0;
-  max-width: 48rem;
+}
+
+/* Single-section views span the full workspace width cleanly (matching The ledger & My card). */
+.single-section,
+.view-layout[data-centered]:not([data-panel]) > .view-layout__list {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Two-section split grid (matching Clinic Stations' equal-height desktop cards). */
+.split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.split-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 /* ---------- Sections and rows ---------- */
@@ -545,5 +561,49 @@ details.detail-section > summary {
 @media (max-width: 40rem) {
   .item-row__title {
     white-space: normal;
+  }
+}
+
+.split-col > .section,
+.split-col > .detail-panel {
+  margin: 0;
+}
+
+.split-col > .section > .item-section:first-child > .item-section__header {
+  padding-top: 0;
+}
+
+@media (min-width: 64.0625rem) {
+  .split-grid,
+  .view-layout[data-panel] {
+    grid-template-columns: minmax(0, 1.05fr) minmax(24rem, 1fr);
+    align-items: stretch;
+    gap: var(--space-5);
+  }
+
+  .view-layout[data-panel] > .view-layout__list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .split-col > .section:last-child,
+  .split-col > .detail-panel:last-child,
+  .view-layout[data-panel] > .view-layout__list > .section:only-child {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0;
+  }
+
+  .split-col > .section.compose > .primary-row:last-child,
+  .view-layout[data-panel] > .view-layout__list > .section.compose > .primary-row:last-child {
+    margin-top: auto;
+    padding-top: var(--space-3);
+  }
+
+  .split-col > .detail-panel,
+  .view-layout[data-panel] > .detail-panel {
+    position: static;
+    max-height: none;
   }
 }
