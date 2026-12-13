@@ -3,7 +3,7 @@ import {
   type Ledger,
   pureCircuits,
 } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "../lib/lang";
 import * as indexer from "./chain/indexer";
@@ -122,8 +122,10 @@ describe("each role's page behind its own vault", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create the vault" }));
 
     await screen.findByText("admin's page");
-    const saved = await unlockedVault("admin")?.get<Uint8Array>("admin/secret");
-    expect(saved && toHex(saved)).toBe(REAL_ADMIN_HEX);
+    await waitFor(async () => {
+      const saved = await unlockedVault("admin")?.get<Uint8Array>("admin/secret");
+      expect(saved && toHex(saved)).toBe(REAL_ADMIN_HEX);
+    });
   });
 
   it("refuses an admin backup whose secret doesn't match the on-chain administrator", async () => {

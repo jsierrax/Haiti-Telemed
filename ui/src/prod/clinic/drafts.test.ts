@@ -7,6 +7,7 @@ import {
   draftToVisitInput,
   findActiveDraftByCard,
   isPartialDraft,
+  nextPatientLocalId,
   nextStageAfter,
   nextTicketId,
   VaultDraftStore,
@@ -21,9 +22,14 @@ beforeEach(async () => {
 });
 
 describe("clinic visit drafts", () => {
-  it("generates sequential site-prefixed ticket IDs", () => {
+  it("generates sequential site-prefixed ticket IDs and clinic patient IDs", () => {
     expect(nextTicketId([], "Aquin Community Hospital")).toBe("AQ-0001");
     expect(nextTicketId([], "Satellite clinic 2")).toBe("S2-0001");
+    expect(nextPatientLocalId([], "Aquin Community Hospital")).toBe("AQ-0001");
+    expect(nextPatientLocalId(["AQ-0001", "aq-0003", "SYN-99"], "Aquin Community Hospital")).toBe(
+      "AQ-0004",
+    );
+    expect(nextPatientLocalId(["S2-0001", "S2-0002"], "Satellite clinic 2")).toBe("S2-0003");
   });
 
   it("creates, saves, updates, finds, and removes encrypted drafts in VaultDraftStore", async () => {

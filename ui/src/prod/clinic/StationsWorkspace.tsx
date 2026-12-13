@@ -64,6 +64,7 @@ import {
   findActiveDraftByCard,
   isPartialDraft,
   type LabsData,
+  nextPatientLocalId,
   nextStageAfter,
   nextTicketId,
   STATION_ROLES,
@@ -178,7 +179,16 @@ export default function StationsWorkspace({
 
   // Welcome desk Check-in form state
   const [checkInCard, setCheckInCard] = useState("");
-  const [checkInLocalId, setCheckInLocalId] = useState("");
+  const [checkInLocalId, setCheckInLocalId] = useState(() =>
+    nextPatientLocalId(
+      [
+        ...visits.map((v) => v.visit.patient.syntheticId),
+        ...vaultDrafts.flatMap((d) => [d.id, d.checkIn.localId]),
+      ],
+      site || "Aquin",
+    ),
+  );
+  const [checkInLocalIdEdited, setCheckInLocalIdEdited] = useState(false);
   const [checkInAge, setCheckInAge] = useState("");
   const [checkInSex, setCheckInSex] = useState("");
   const [checkInLanguage, setCheckInLanguage] = useState("");
@@ -427,14 +437,32 @@ export default function StationsWorkspace({
 
   // --- Welcome desk check-in ---
   const returningPatients = returningPatientsOf(visits, visitKeys);
+  const suggestedLocalId = nextPatientLocalId(
+    [
+      ...visits.map((v) => v.visit.patient.syntheticId),
+      ...rawDrafts.flatMap((d) => [d.id, d.checkIn.localId]),
+    ],
+    hubSite || site || "Aquin",
+  );
+
+  // Keep Clinic's patient ID prefilled with the next sequential ID until staff edit it or pick a returning patient.
+  useEffect(() => {
+    if (!checkInLocalIdEdited) setCheckInLocalId(suggestedLocalId);
+  }, [checkInLocalIdEdited, suggestedLocalId]);
 
   const pickReturning = (ref: string) => {
     const found = returningPatients.find((p) => p.patientRef === ref);
     if (!found) {
       setCheckInCard("");
+      setCheckInLocalIdEdited(false);
+      setCheckInLocalId(suggestedLocalId);
+      setCheckInAge("");
+      setCheckInSex("");
+      setCheckInLanguage("");
       return;
     }
     setCheckInCard(found.card);
+    setCheckInLocalIdEdited(true);
     setCheckInLocalId(found.localId);
     setCheckInAge(String(found.age));
     setCheckInSex(found.sex);
@@ -450,12 +478,12 @@ export default function StationsWorkspace({
       setCheckInError(t("problem.patientRef"));
       return;
     }
-    const ticket = nextTicketId(rawDrafts, site || "Aquin");
+    const ticket = nextTicketId(rawDrafts, hubSite || site || "Aquin");
     const created = createDraft({
       id: ticket,
       patientCard: rawCard,
       checkIn: {
-        localId: checkInLocalId.trim() || ticket,
+        localId: checkInLocalId.trim() || suggestedLocalId,
         age: checkInAge.trim(),
         sex: checkInSex,
         language: checkInLanguage,
@@ -469,7 +497,7 @@ export default function StationsWorkspace({
     }
     await persistDraft(created);
     setCheckInCard("");
-    setCheckInLocalId("");
+    setCheckInLocalIdEdited(false);
     setCheckInAge("");
     setCheckInSex("");
     setCheckInLanguage("");
@@ -1328,9 +1356,12 @@ export default function StationsWorkspace({
                     <label htmlFor="checkin-localId">{t("visit.localId")}</label>
                     <input
                       id="checkin-localId"
-                      placeholder={nextTicketId(rawDrafts, site || "Aquin")}
+                      placeholder={suggestedLocalId}
                       value={checkInLocalId}
-                      onChange={(e) => setCheckInLocalId(e.target.value)}
+                      onChange={(e) => {
+                        setCheckInLocalIdEdited(true);
+                        setCheckInLocalId(e.target.value);
+                      }}
                     />
                   </div>
                   <div className="field">
