@@ -18,7 +18,7 @@ import { useLedger, useVaultEntry } from "../store";
 import { studyIdOf, studyNameOf } from "../studies";
 import ActivityList from "../ui/ActivityList";
 import Chip from "../ui/Chip";
-import { DetailPanel, DetailSection, PropertyTiles, ViewLayout } from "../ui/DetailPanel";
+import { DetailPanel, DetailSection, PropertyTiles } from "../ui/DetailPanel";
 import Disclosure from "../ui/Disclosure";
 import FieldRows from "../ui/FieldRows";
 import { Icon, IsoIcon } from "../ui/Icon";
@@ -444,39 +444,41 @@ export default function AdminPage({ settings }: { settings: Settings }) {
   let body: ReactNode;
   if (!connection) {
     body = (
-      <>
+      <div className="single-section">
         <WalletPanel networkId={settings.networkId} />
         <p className="notice">{t("admin.needWallet")}</p>
-      </>
+      </div>
     );
   } else if (secret === null) {
     body = (
-      <section className="section" aria-labelledby="secret-heading">
-        <h2 id="secret-heading" className="heading">
-          {t("admin.secret.title")}
-        </h2>
-        <p className="hint">{t("admin.secret.hint")}</p>
-        <div className="field">
-          <label htmlFor="admin-secret">{t("admin.secret.label")}</label>
-          <input
-            id="admin-secret"
-            className="input--wide"
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            value={secretText}
-            onChange={(e) => setSecretText(e.target.value)}
-          />
-        </div>
-        <button type="button" className="bracketed" onClick={() => void importSecret()}>
-          {t("admin.secret.import")}
-        </button>
-        {secretProblem && (
-          <p className="status status--error" role="alert">
-            {secretProblem}
-          </p>
-        )}
-      </section>
+      <div className="single-section">
+        <section className="section" aria-labelledby="secret-heading">
+          <h2 id="secret-heading" className="heading">
+            {t("admin.secret.title")}
+          </h2>
+          <p className="hint">{t("admin.secret.hint")}</p>
+          <div className="field">
+            <label htmlFor="admin-secret">{t("admin.secret.label")}</label>
+            <input
+              id="admin-secret"
+              className="input--wide"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={secretText}
+              onChange={(e) => setSecretText(e.target.value)}
+            />
+          </div>
+          <button type="button" className="bracketed" onClick={() => void importSecret()}>
+            {t("admin.secret.import")}
+          </button>
+          {secretProblem && (
+            <p className="status status--error" role="alert">
+              {secretProblem}
+            </p>
+          )}
+        </section>
+      </div>
     );
   } else if (view === "ledger") {
     body = (
@@ -531,8 +533,9 @@ export default function AdminPage({ settings }: { settings: Settings }) {
       />
     );
   } else {
+    const rightPanel = actionPanel ?? memberPanel;
     body = (
-      <ViewLayout panel={actionPanel ?? memberPanel}>
+      <>
         {view === "clinics" && ready && (
           <FieldRows
             label={t("admin.standing")}
@@ -562,53 +565,78 @@ export default function AdminPage({ settings }: { settings: Settings }) {
             ]}
           />
         )}
-        {form}
-        {view === "clinics" &&
-          (allClinics.length === 0 ? (
-            <p className="muted">{t("admin.clinics.none")}</p>
-          ) : (
-            <div data-testid="admin-clinics">
-              <ItemSection title={t("admin.clinics.title")} count={allClinics.length}>
-                {[...allClinics]
-                  .reverse()
-                  .map((c) => memberRow(c, !!ledger?.clinics.findPathForLeaf(fromHex(c.id))))}
-              </ItemSection>
-            </div>
-          ))}
-        {view === "researchers" &&
-          (allResearchers.length === 0 ? (
-            <p className="muted">{t("admin.researchers.none")}</p>
-          ) : (
-            <div data-testid="admin-researchers">
-              <ItemSection title={t("admin.researchers.title")} count={allResearchers.length}>
-                {[...allResearchers]
-                  .reverse()
-                  .map((r) => memberRow(r, !!ledger?.researchers.findPathForLeaf(fromHex(r.id))))}
-              </ItemSection>
-            </div>
-          ))}
-        {view === "studies" &&
-          (studies.length === 0 ? (
-            <p className="muted">{t("admin.studies.none")}</p>
-          ) : (
-            <ItemSection title={t("admin.studies.title")} count={studies.length}>
-              {studies.map(([sid, study]) => (
-                <ItemRow
-                  key={toHex(sid)}
-                  testId="study-row"
-                  state="done"
-                  title={studyNameOf(sid)}
-                  stateText={t("ui.onLedger")}
-                  chips={
-                    <Chip kind="box">
-                      {t("admin.studies.rule", { threshold: String(study.glucoseThreshold) })}
-                    </Chip>
-                  }
-                  end={<Chip kind="ledger">{t("ui.onLedger")}</Chip>}
-                />
-              ))}
-            </ItemSection>
-          ))}
+        <div className="split-grid">
+          <div className="split-col">{form}</div>
+          <div className="split-col">
+            {rightPanel}
+            {view === "clinics" && (
+              <section className="section" aria-label={t("admin.clinics.title")}>
+                {allClinics.length === 0 ? (
+                  <>
+                    <h2 className="heading">{t("admin.clinics.title")}</h2>
+                    <p className="muted">{t("admin.clinics.none")}</p>
+                  </>
+                ) : (
+                  <div data-testid="admin-clinics">
+                    <ItemSection title={t("admin.clinics.title")} count={allClinics.length}>
+                      {[...allClinics]
+                        .reverse()
+                        .map((c) => memberRow(c, !!ledger?.clinics.findPathForLeaf(fromHex(c.id))))}
+                    </ItemSection>
+                  </div>
+                )}
+              </section>
+            )}
+            {view === "researchers" && (
+              <section className="section" aria-label={t("admin.researchers.title")}>
+                {allResearchers.length === 0 ? (
+                  <>
+                    <h2 className="heading">{t("admin.researchers.title")}</h2>
+                    <p className="muted">{t("admin.researchers.none")}</p>
+                  </>
+                ) : (
+                  <div data-testid="admin-researchers">
+                    <ItemSection title={t("admin.researchers.title")} count={allResearchers.length}>
+                      {[...allResearchers]
+                        .reverse()
+                        .map((r) =>
+                          memberRow(r, !!ledger?.researchers.findPathForLeaf(fromHex(r.id))),
+                        )}
+                    </ItemSection>
+                  </div>
+                )}
+              </section>
+            )}
+            {view === "studies" && (
+              <section className="section" aria-label={t("admin.studies.title")}>
+                {studies.length === 0 ? (
+                  <>
+                    <h2 className="heading">{t("admin.studies.title")}</h2>
+                    <p className="muted">{t("admin.studies.none")}</p>
+                  </>
+                ) : (
+                  <ItemSection title={t("admin.studies.title")} count={studies.length}>
+                    {studies.map(([sid, study]) => (
+                      <ItemRow
+                        key={toHex(sid)}
+                        testId="study-row"
+                        state="done"
+                        title={studyNameOf(sid)}
+                        stateText={t("ui.onLedger")}
+                        chips={
+                          <Chip kind="box">
+                            {t("admin.studies.rule", { threshold: String(study.glucoseThreshold) })}
+                          </Chip>
+                        }
+                        end={<Chip kind="ledger">{t("ui.onLedger")}</Chip>}
+                      />
+                    ))}
+                  </ItemSection>
+                )}
+              </section>
+            )}
+          </div>
+        </div>
         {view === "studies" && studies.length > 0 && (
           <ul className="visually-hidden" data-testid="admin-studies">
             {studies.map(([sid, study]) => (
@@ -619,7 +647,7 @@ export default function AdminPage({ settings }: { settings: Settings }) {
             ))}
           </ul>
         )}
-      </ViewLayout>
+      </>
     );
   }
 

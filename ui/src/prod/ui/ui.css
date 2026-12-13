@@ -388,7 +388,8 @@ kbd {
 /* ---------- Activity: a feed, after Metis's (ui/ActivityList.tsx) ---------- */
 
 .activity {
-  max-width: 48rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .activity__header {

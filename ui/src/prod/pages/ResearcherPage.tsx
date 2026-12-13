@@ -600,106 +600,113 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
   let body: ReactNode;
   if (!connection) {
     body = (
-      <>
+      <div className="single-section">
         <WalletPanel networkId={settings.networkId} />
         <p className="notice">{t("researcher.needWallet")}</p>
-      </>
+      </div>
     );
   } else if (view === "new") {
     body = (
-      <ViewLayout panel={actionPanel}>
-        {standing}
+      <>
+        {secret === null ? <div className="single-section">{standing}</div> : standing}
         {researcherId && !approved && (
-          <section className="section" aria-labelledby="researcher-id-heading">
-            <h2 id="researcher-id-heading" className="heading">
-              {t("admin.researcher.id")}
-            </h2>
-            <QrTile
-              value={toHex(researcherId)}
-              label={t("researcher.qrLabel")}
-              caption={t("researcher.giveId")}
-              textTestId="researcher-id"
-            />
-            <button type="button" className="bracketed" onClick={refresh}>
-              {t("researcher.checkAgain")}
-            </button>
-          </section>
+          <div className="single-section">
+            <section className="section" aria-labelledby="researcher-id-heading">
+              <h2 id="researcher-id-heading" className="heading">
+                {t("admin.researcher.id")}
+              </h2>
+              <QrTile
+                value={toHex(researcherId)}
+                label={t("researcher.qrLabel")}
+                caption={t("researcher.giveId")}
+                textTestId="researcher-id"
+              />
+              <button type="button" className="bracketed" onClick={refresh}>
+                {t("researcher.checkAgain")}
+              </button>
+            </section>
+          </div>
         )}
         {approved && (
-          <section className="section compose" aria-labelledby="new-request-heading">
-            <h2 id="new-request-heading" className="heading">
-              {t("researcher.new.title")}
-            </h2>
-            <p className="hint">{t("researcher.new.hint")}</p>
-            <div className="field">
-              <label htmlFor="request-study">{t("researcher.new.study")}</label>
-              <select id="request-study" value={study} onChange={(e) => setStudy(e.target.value)}>
-                <option value="">—</option>
-                {studies.map(([id, s]) => (
-                  <option key={toHex(id)} value={toHex(id)}>
-                    {studyNameOf(id)} (
-                    {t("admin.studies.rule", { threshold: String(s.glucoseThreshold) })})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="request-batch">{t("researcher.batch.count")}</label>
-              <select
-                id="request-batch"
-                value={String(batchCount)}
-                onChange={(e) => setBatchCount(Number(e.target.value))}
-              >
-                {[1, 5, 10, 20].map((n) => (
-                  <option key={n} value={String(n)}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <Segmented
-              name="researcher-prover"
-              label={t("prover.legend")}
-              value={prover}
-              onChange={setProver}
-              options={settings.provers.map((p) => ({
-                value: p,
-                label: t(`prover.${p}`),
-                hint: t(`prover.${p}.hint`),
-              }))}
-            />
-            {batchProgress && (
-              <p className="status" role="status">
-                {t("researcher.batch.progress", {
-                  current: batchProgress.current,
-                  total: batchProgress.total,
-                })}
-              </p>
-            )}
-            <PrimaryButton disabled={study === "" || action.busy} onPress={() => void newRequest()}>
-              {t("researcher.new.create")}
-            </PrimaryButton>
-            {study !== "" && (
-              <div className="actions-row">
-                <button
-                  type="button"
-                  className="bracketed"
-                  data-testid="export-request-pack"
-                  onClick={() => exportRequestPack(study)}
-                >
-                  {t("researcher.pack.export")}
-                </button>
+          <ViewLayout centered panel={actionPanel}>
+            <section className="section compose" aria-labelledby="new-request-heading">
+              <h2 id="new-request-heading" className="heading">
+                {t("researcher.new.title")}
+              </h2>
+              <p className="hint">{t("researcher.new.hint")}</p>
+              <div className="field">
+                <label htmlFor="request-study">{t("researcher.new.study")}</label>
+                <select id="request-study" value={study} onChange={(e) => setStudy(e.target.value)}>
+                  <option value="">—</option>
+                  {studies.map(([id, s]) => (
+                    <option key={toHex(id)} value={toHex(id)}>
+                      {studyNameOf(id)} (
+                      {t("admin.studies.rule", { threshold: String(s.glucoseThreshold) })})
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
-            <p className="hint">{t("researcher.pack.hint")}</p>
-            {packNotice && (
-              <p className="status" role="status">
-                {packNotice}
-              </p>
-            )}
-          </section>
+              <div className="field">
+                <label htmlFor="request-batch">{t("researcher.batch.count")}</label>
+                <select
+                  id="request-batch"
+                  value={String(batchCount)}
+                  onChange={(e) => setBatchCount(Number(e.target.value))}
+                >
+                  {[1, 5, 10, 20].map((n) => (
+                    <option key={n} value={String(n)}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Segmented
+                name="researcher-prover"
+                label={t("prover.legend")}
+                value={prover}
+                onChange={setProver}
+                options={settings.provers.map((p) => ({
+                  value: p,
+                  label: t(`prover.${p}`),
+                  hint: t(`prover.${p}.hint`),
+                }))}
+              />
+              {batchProgress && (
+                <p className="status" role="status">
+                  {t("researcher.batch.progress", {
+                    current: batchProgress.current,
+                    total: batchProgress.total,
+                  })}
+                </p>
+              )}
+              <PrimaryButton
+                disabled={study === "" || action.busy}
+                onPress={() => void newRequest()}
+              >
+                {t("researcher.new.create")}
+              </PrimaryButton>
+              {study !== "" && (
+                <div className="actions-row">
+                  <button
+                    type="button"
+                    className="bracketed"
+                    data-testid="export-request-pack"
+                    onClick={() => exportRequestPack(study)}
+                  >
+                    {t("researcher.pack.export")}
+                  </button>
+                </div>
+              )}
+              <p className="hint">{t("researcher.pack.hint")}</p>
+              {packNotice && (
+                <p className="status" role="status">
+                  {packNotice}
+                </p>
+              )}
+            </section>
+          </ViewLayout>
         )}
-      </ViewLayout>
+      </>
     );
   } else if (view === "answers" || view === "waiting") {
     body = (
@@ -805,7 +812,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     );
   } else if (view === "files") {
     body = (
-      <ViewLayout panel={filePanel}>
+      <ViewLayout centered panel={filePanel}>
         <section className="section compose" aria-labelledby="pay-heading">
           <h2 id="pay-heading" className="heading">
             {t("researcher.file.title")}

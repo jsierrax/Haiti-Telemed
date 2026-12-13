@@ -575,169 +575,171 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   let body: ReactNode;
   if (view === "new") {
     body = (
-      <ViewLayout panel={newPanel}>
-        {!connection && (
-          <>
-            <WalletPanel networkId={settings.networkId} />
-            <p className="notice">{t("clinic.needWallet")}</p>
-          </>
-        )}
-        {setupCard}
+      <>
         {standing}
-        {canRecord && stage !== "done" && (
-          <section className="section compose" aria-labelledby="visit-heading">
-            <h2 id="visit-heading" className="heading">
-              {t("clinic.newVisit")}
-            </h2>
-            <p className="notice" role="note">
-              {t("network.synthetic")}
-            </p>
-            <form
-              className="visit-form"
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault();
-                review();
-              }}
-            >
-              {(["patient", "triage", "labs", "doctor"] as const).map((group) => (
-                <FormSection
-                  key={group}
-                  title={t(`visit.group.${group}`)}
-                  pill={pillOf(group)}
-                  defaultOpen={group === "patient"}
-                >
-                  {group === "patient" && returningPatients.length > 0 && (
-                    <div className="field">
-                      <label htmlFor="returning-patient-pick">{t("visit.returningPick")}</label>
-                      <select
-                        id="returning-patient-pick"
-                        value={
-                          returningPatients.some((p) => p.patientRef === selectedPatientRef)
-                            ? selectedPatientRef
-                            : ""
-                        }
-                        onChange={(e) => pickReturningPatient(e.target.value)}
+        <ViewLayout centered panel={newPanel}>
+          {!connection && (
+            <>
+              <WalletPanel networkId={settings.networkId} />
+              <p className="notice">{t("clinic.needWallet")}</p>
+            </>
+          )}
+          {setupCard}
+          {canRecord && stage !== "done" && (
+            <section className="section compose" aria-labelledby="visit-heading">
+              <h2 id="visit-heading" className="heading">
+                {t("clinic.newVisit")}
+              </h2>
+              <p className="notice" role="note">
+                {t("network.synthetic")}
+              </p>
+              <form
+                className="visit-form"
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  review();
+                }}
+              >
+                {(["patient", "triage", "labs", "doctor"] as const).map((group) => (
+                  <FormSection
+                    key={group}
+                    title={t(`visit.group.${group}`)}
+                    pill={pillOf(group)}
+                    defaultOpen={group === "patient"}
+                  >
+                    {group === "patient" && returningPatients.length > 0 && (
+                      <div className="field">
+                        <label htmlFor="returning-patient-pick">{t("visit.returningPick")}</label>
+                        <select
+                          id="returning-patient-pick"
+                          value={
+                            returningPatients.some((p) => p.patientRef === selectedPatientRef)
+                              ? selectedPatientRef
+                              : ""
+                          }
+                          onChange={(e) => pickReturningPatient(e.target.value)}
+                        >
+                          <option value="">— {t("visit.newPatient")} —</option>
+                          {returningPatients.map((p) => (
+                            <option key={p.patientRef} value={p.patientRef}>
+                              {`${p.localId} · ${p.age} ${p.sex} (${p.lastDate})`}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    {group === "patient" && lastVisit && (
+                      <div
+                        className="notice notice--form"
+                        role="status"
+                        data-testid="returning-patient"
                       >
-                        <option value="">— {t("visit.newPatient")} —</option>
-                        {returningPatients.map((p) => (
-                          <option key={p.patientRef} value={p.patientRef}>
-                            {`${p.localId} · ${p.age} ${p.sex} (${p.lastDate})`}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                  {group === "patient" && lastVisit && (
-                    <div
-                      className="notice notice--form"
-                      role="status"
-                      data-testid="returning-patient"
-                    >
-                      <p>
-                        {lastVisit.visit.visitDate === today()
-                          ? t("visit.returningToday")
-                          : t("visit.returning", { date: lastVisit.visit.visitDate })}
-                      </p>
-                      {(input.patient.localId !== lastVisit.visit.patient.syntheticId ||
-                        input.patient.age !== String(lastVisit.visit.patient.age) ||
-                        input.patient.sex !== lastVisit.visit.patient.sex ||
-                        input.patient.language !== lastVisit.visit.patient.language) && (
+                        <p>
+                          {lastVisit.visit.visitDate === today()
+                            ? t("visit.returningToday")
+                            : t("visit.returning", { date: lastVisit.visit.visitDate })}
+                        </p>
+                        {(input.patient.localId !== lastVisit.visit.patient.syntheticId ||
+                          input.patient.age !== String(lastVisit.visit.patient.age) ||
+                          input.patient.sex !== lastVisit.visit.patient.sex ||
+                          input.patient.language !== lastVisit.visit.patient.language) && (
+                          <button
+                            type="button"
+                            className="link-button"
+                            onClick={() => applyPatientDetails(lastVisit)}
+                          >
+                            {t("visit.reuseDetails")}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {group === "labs" && todayVisit && (
+                      <div className="notice notice--form" role="status" data-testid="reuse-labs">
+                        <p>{t("visit.reuseLabsHint")}</p>
                         <button
                           type="button"
-                          className="link-button"
-                          onClick={() => applyPatientDetails(lastVisit)}
+                          className="bracketed"
+                          onClick={() => applyTodayLabs(todayVisit)}
                         >
-                          {t("visit.reuseDetails")}
+                          {t("visit.reuseLabs")}
                         </button>
-                      )}
-                    </div>
-                  )}
-                  {group === "labs" && todayVisit && (
-                    <div className="notice notice--form" role="status" data-testid="reuse-labs">
-                      <p>{t("visit.reuseLabsHint")}</p>
-                      <button
-                        type="button"
-                        className="bracketed"
-                        onClick={() => applyTodayLabs(todayVisit)}
-                      >
-                        {t("visit.reuseLabs")}
-                      </button>
-                    </div>
-                  )}
-                  <VisitFormFields
-                    only={group}
-                    input={input}
-                    setInput={setInput}
-                    patientRef={patientRef}
-                    setPatientRef={setPatientRef}
-                    problems={problems}
-                    patientCardAction={
-                      group === "patient" ? (
-                        scanningCard ? (
-                          <QrScanner
-                            onText={(text) => {
-                              setScanningCard(false);
-                              setPatientRef(text.trim());
-                            }}
-                            onCancel={() => setScanningCard(false)}
-                          />
-                        ) : (
-                          <p className="actions-row">
-                            <button
-                              type="button"
-                              className="bracketed"
-                              onClick={() => setScanningCard(true)}
-                            >
-                              {t("visit.scanCard")}
-                            </button>
-                          </p>
-                        )
-                      ) : undefined
-                    }
-                  />
-                </FormSection>
-              ))}
-              {Object.keys(problems).length > 0 && (
-                <div className="status status--error" role="alert">
-                  <p className="fix-summary">
-                    {t("clinic.fix", { count: Object.keys(problems).length })}
-                  </p>
-                  <ul className="fix-list">
-                    {Object.entries(problems).map(([fieldId, problem]) => (
-                      <li key={fieldId}>
-                        <button
-                          type="button"
-                          className="link-button fix-list__jump"
-                          onClick={() => focusField(fieldId)}
-                        >
-                          {visitFieldLabel(fieldId, t)}
-                        </button>
-                        {": "}
-                        {visitProblemText(fieldId, problem, t, lang)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <Segmented
-                name="clinic-prover"
-                label={t("prover.legend")}
-                value={prover}
-                onChange={setProver}
-                options={settings.provers.map((p) => ({
-                  value: p,
-                  label: t(`prover.${p}`),
-                  hint: t(`prover.${p}.hint`),
-                }))}
-              />
-              {stage === "form" && (
-                <PrimaryButton onPress={review}>{t("clinic.toReview")}</PrimaryButton>
-              )}
-            </form>
-          </section>
-        )}
-      </ViewLayout>
+                      </div>
+                    )}
+                    <VisitFormFields
+                      only={group}
+                      input={input}
+                      setInput={setInput}
+                      patientRef={patientRef}
+                      setPatientRef={setPatientRef}
+                      problems={problems}
+                      patientCardAction={
+                        group === "patient" ? (
+                          scanningCard ? (
+                            <QrScanner
+                              onText={(text) => {
+                                setScanningCard(false);
+                                setPatientRef(text.trim());
+                              }}
+                              onCancel={() => setScanningCard(false)}
+                            />
+                          ) : (
+                            <p className="actions-row">
+                              <button
+                                type="button"
+                                className="bracketed"
+                                onClick={() => setScanningCard(true)}
+                              >
+                                {t("visit.scanCard")}
+                              </button>
+                            </p>
+                          )
+                        ) : undefined
+                      }
+                    />
+                  </FormSection>
+                ))}
+                {Object.keys(problems).length > 0 && (
+                  <div className="status status--error" role="alert">
+                    <p className="fix-summary">
+                      {t("clinic.fix", { count: Object.keys(problems).length })}
+                    </p>
+                    <ul className="fix-list">
+                      {Object.entries(problems).map(([fieldId, problem]) => (
+                        <li key={fieldId}>
+                          <button
+                            type="button"
+                            className="link-button fix-list__jump"
+                            onClick={() => focusField(fieldId)}
+                          >
+                            {visitFieldLabel(fieldId, t)}
+                          </button>
+                          {": "}
+                          {visitProblemText(fieldId, problem, t, lang)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <Segmented
+                  name="clinic-prover"
+                  label={t("prover.legend")}
+                  value={prover}
+                  onChange={setProver}
+                  options={settings.provers.map((p) => ({
+                    value: p,
+                    label: t(`prover.${p}`),
+                    hint: t(`prover.${p}.hint`),
+                  }))}
+                />
+                {stage === "form" && (
+                  <PrimaryButton onPress={review}>{t("clinic.toReview")}</PrimaryButton>
+                )}
+              </form>
+            </section>
+          )}
+        </ViewLayout>
+      </>
     );
   } else if (view === "stations") {
     body = (

@@ -561,7 +561,7 @@ export default function PatientPage({ settings }: { settings: Settings }) {
     );
   } else if (view === "consents") {
     body = (
-      <ViewLayout panel={panel}>
+      <ViewLayout centered panel={panel}>
         {secret && (
           <section className="section" aria-labelledby="consents-heading">
             <h2 id="consents-heading" className="heading">
@@ -734,145 +734,157 @@ export default function PatientPage({ settings }: { settings: Settings }) {
       </>
     );
 
-    body = (
-      <ViewLayout panel={panel}>
-        {secret && (
-          <section className="section compose" aria-labelledby="answer-heading">
-            <h2 id="answer-heading" className="visually-hidden">
-              {t("patient.answer.title")}
-            </h2>
-            {scanning === "request" ? (
-              <QrScanner
-                onText={(text) => {
-                  setScanning(null);
-                  setCode(text.trim());
-                }}
-                onCancel={() => setScanning(null)}
-              />
-            ) : (
-              <div className="field">
-                <label htmlFor="request-code">{t("patient.answer.code")}</label>
-                <input
-                  id="request-code"
-                  className="input--wide"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
-              </div>
-            )}
-            {code.trim() !== "" && !request && (
-              <p className="status status--error" role="alert">
-                {t("patient.answer.notACode")}
-              </p>
-            )}
-            {request && askedStudy && (
+    const answerSection = secret && (
+      <section className="section compose" aria-labelledby="answer-heading">
+        <h2 id="answer-heading" className="visually-hidden">
+          {t("patient.answer.title")}
+        </h2>
+        {scanning === "request" ? (
+          <QrScanner
+            onText={(text) => {
+              setScanning(null);
+              setCode(text.trim());
+            }}
+            onCancel={() => setScanning(null)}
+          />
+        ) : (
+          <div className="field">
+            <label htmlFor="request-code">{t("patient.answer.code")}</label>
+            <input
+              id="request-code"
+              className="input--wide"
+              autoComplete="off"
+              spellCheck={false}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </div>
+        )}
+        {code.trim() !== "" && !request && (
+          <p className="status status--error" role="alert">
+            {t("patient.answer.notACode")}
+          </p>
+        )}
+        {request && askedStudy && (
+          <>
+            <div className="patient-study-bar" data-testid="asked">
+              <strong>
+                <span className="visually-hidden">
+                  {t("patient.answer.asking", { study: "" })}{" "}
+                </span>
+                {studyNameOf(askedStudy)}
+              </strong>
+              {asked && (
+                <Chip kind="box">
+                  {t("admin.studies.rule", { threshold: String(asked.glucoseThreshold) })}
+                </Chip>
+              )}
+            </div>
+            <p className="notice" role="note">
+              {t("patient.answer.learns")}
+            </p>
+            {myVisits.length === 0 ? (
               <>
-                <div className="patient-study-bar" data-testid="asked">
-                  <strong>
-                    <span className="visually-hidden">
-                      {t("patient.answer.asking", { study: "" })}{" "}
-                    </span>
-                    {studyNameOf(askedStudy)}
-                  </strong>
-                  {asked && (
-                    <Chip kind="box">
-                      {t("admin.studies.rule", { threshold: String(asked.glucoseThreshold) })}
-                    </Chip>
+                <div className="patient-pending-box" role="note" data-testid="pending-save-box">
+                  <p>{t("patient.pending.hint")}</p>
+                  <button
+                    type="button"
+                    className="button button--primary"
+                    data-testid="save-pending-request"
+                    onClick={() =>
+                      void savePendingRequest(
+                        `tsr1.${request.study}.${request.requestSecret}`,
+                        request.study,
+                      )
+                    }
+                  >
+                    {t("patient.pending.save")}
+                  </button>
+                  {pendingSavedNotice && (
+                    <p className="status" role="status" data-testid="pending-saved-status">
+                      {t("patient.pending.saved")}
+                    </p>
                   )}
                 </div>
-                <p className="notice" role="note">
-                  {t("patient.answer.learns")}
-                </p>
-                {myVisits.length === 0 ? (
-                  <>
-                    <div className="patient-pending-box" role="note" data-testid="pending-save-box">
-                      <p>{t("patient.pending.hint")}</p>
-                      <button
-                        type="button"
-                        className="button button--primary"
-                        data-testid="save-pending-request"
-                        onClick={() =>
-                          void savePendingRequest(
-                            `tsr1.${request.study}.${request.requestSecret}`,
-                            request.study,
-                          )
-                        }
-                      >
-                        {t("patient.pending.save")}
-                      </button>
-                      {pendingSavedNotice && (
-                        <p className="status" role="status" data-testid="pending-saved-status">
-                          {t("patient.pending.saved")}
-                        </p>
-                      )}
-                    </div>
-                    <details className="patient-more" data-testid="patient-more-options">
-                      <summary>{t("patient.pending.moreOptions")}</summary>
-                      <div className="patient-more__body">{answerControls}</div>
-                    </details>
-                  </>
-                ) : (
-                  answerControls
-                )}
-                {answer.result?.proofFile && (
-                  <p>
-                    <button
-                      type="button"
-                      className="bracketed"
-                      onClick={() =>
-                        answer.result?.proofFile &&
-                        downloadText(
-                          JSON.stringify(answer.result.proofFile),
-                          `answer-${request.study.slice(0, 8)}.json`,
-                        )
-                      }
-                    >
-                      {t("patient.answer.downloadAgain")}
-                    </button>
-                  </p>
-                )}
+                <details className="patient-more" data-testid="patient-more-options">
+                  <summary>{t("patient.pending.moreOptions")}</summary>
+                  <div className="patient-more__body">{answerControls}</div>
+                </details>
               </>
-            )}
-            {last === "inline-consent" ? (
-              <ActionStatus {...consent} network={settings.networkId} />
             ) : (
-              <ActionStatus {...answer} network={settings.networkId} />
+              answerControls
             )}
-          </section>
-        )}
-        {savedPending.length > 0 && (
-          <section className="section" aria-labelledby="pending-requests-heading">
-            <h2 id="pending-requests-heading" className="heading-sm">
-              {t("patient.pending.title")}
-            </h2>
-            <ul className="item-list" data-testid="pending-requests-list">
-              {savedPending.map((p) => (
-                <ItemRow
-                  key={p.code}
-                  testId="pending-request-row"
-                  state={myVisits.length > 0 ? "partial" : "todo"}
-                  title={studyNameOf(fromHex(p.study))}
-                  stateText={t("patient.pending.title")}
-                  onSelect={() => setCode(p.code)}
-                  chips={<Chip mono>{`${p.code.slice(0, 10)}…`}</Chip>}
-                  end={
-                    <button
-                      type="button"
-                      className="link-button"
-                      onClick={() => void removePendingRequest(p.code)}
-                    >
-                      {t("patient.pending.remove")}
-                    </button>
+            {answer.result?.proofFile && (
+              <p>
+                <button
+                  type="button"
+                  className="bracketed"
+                  onClick={() =>
+                    answer.result?.proofFile &&
+                    downloadText(
+                      JSON.stringify(answer.result.proofFile),
+                      `answer-${request.study.slice(0, 8)}.json`,
+                    )
                   }
-                />
-              ))}
-            </ul>
-          </section>
+                >
+                  {t("patient.answer.downloadAgain")}
+                </button>
+              </p>
+            )}
+          </>
         )}
-      </ViewLayout>
+        {last === "inline-consent" ? (
+          <ActionStatus {...consent} network={settings.networkId} />
+        ) : (
+          <ActionStatus {...answer} network={settings.networkId} />
+        )}
+      </section>
     );
+
+    const pendingSection = savedPending.length > 0 && (
+      <section className="section" aria-labelledby="pending-requests-heading">
+        <h2 id="pending-requests-heading" className="heading-sm">
+          {t("patient.pending.title")}
+        </h2>
+        <ul className="item-list" data-testid="pending-requests-list">
+          {savedPending.map((p) => (
+            <ItemRow
+              key={p.code}
+              testId="pending-request-row"
+              state={myVisits.length > 0 ? "partial" : "todo"}
+              title={studyNameOf(fromHex(p.study))}
+              stateText={t("patient.pending.title")}
+              onSelect={() => setCode(p.code)}
+              chips={<Chip mono>{`${p.code.slice(0, 10)}…`}</Chip>}
+              end={
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => void removePendingRequest(p.code)}
+                >
+                  {t("patient.pending.remove")}
+                </button>
+              }
+            />
+          ))}
+        </ul>
+      </section>
+    );
+
+    body =
+      savedPending.length > 0 ? (
+        <div className="split-grid">
+          <div className="split-col">{answerSection}</div>
+          <div className="split-col">
+            {panel}
+            {pendingSection}
+          </div>
+        </div>
+      ) : (
+        <ViewLayout centered panel={panel}>
+          {answerSection}
+        </ViewLayout>
+      );
   } else {
     body = (
       <ActivityList

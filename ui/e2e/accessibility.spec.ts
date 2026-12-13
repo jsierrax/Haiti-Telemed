@@ -195,3 +195,56 @@ test("the connect card beside its aside; a role's sidebar beside its view, a dra
   await expect(page.getByTestId("page-view")).toHaveText("Answers");
   await context.close();
 });
+
+test("single-section views fill the workspace cleanly and two-section views split into equal side-by-side columns", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("lang", "en"));
+  await installStandin(page);
+
+  // 1-section view: Researcher / Proof files fills .role-layout__content cleanly (centered/full-width, not left-pinned 48rem).
+  await page.goto("/#/researcher/files");
+  await openVault(page);
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.locator(".view-layout__list").waitFor();
+  const fullWidth = await page.evaluate(() => {
+    const content = document.querySelector(".role-layout__content")?.getBoundingClientRect();
+    const list = document.querySelector(".view-layout__list")?.getBoundingClientRect();
+    if (!content || !list) return null;
+    const leftGap = list.left - content.left;
+    const rightGap = content.right - list.right;
+    return {
+      widthRatio: list.width / content.width,
+      diff: Math.abs(leftGap - rightGap),
+    };
+  });
+  expect(fullWidth).not.toBeNull();
+  expect(fullWidth?.widthRatio).toBeGreaterThan(0.85);
+  expect(fullWidth?.diff).toBeLessThanOrEqual(4);
+
+  // 2-section view: Clinic / Stations Welcome desk splits into equal-height side-by-side columns.
+  await page.getByTestId("role-chip").getByRole("button", { name: "Disconnect" }).click();
+  await page.goto("/#/clinic/stations");
+  await openVault(page);
+  await page.locator(".welcome-grid").waitFor();
+  const split = await page.evaluate(() => {
+    const cols = [...document.querySelectorAll(".welcome-grid > .welcome-col")].map((el) =>
+      el.getBoundingClientRect(),
+    );
+    if (cols.length !== 2) return null;
+    const [a, b] = cols as [DOMRect, DOMRect];
+    return {
+      sideBySide: b.left >= a.right,
+      heightDiff: Math.abs(a.height - b.height),
+      widthRatio: a.width / b.width,
+    };
+  });
+  expect(split).not.toBeNull();
+  expect(split?.sideBySide).toBe(true);
+  expect(split?.heightDiff).toBeLessThanOrEqual(2);
+  expect(split?.widthRatio).toBeGreaterThan(0.9);
+  expect(split?.widthRatio).toBeLessThan(1.2);
+  await context.close();
+});
