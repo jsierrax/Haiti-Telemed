@@ -155,11 +155,38 @@ export class VaultDraftStore implements DraftStore {
   }
 }
 
+/** Computes the site prefix (`AQ` for Aquin, `S1`..`S4` for Satellite clinics). */
+export function sitePrefixOf(site = "Aquin"): string {
+  return site.toLowerCase().includes("satellite") ? `S${site.match(/\d+/)?.[0] ?? "C"}` : "AQ";
+}
+
+/**
+ * Generates the next unused sequential clinic patient ID (e.g. `AQ-0001`, `S2-0005`), taking into
+ * account both recorded visits and active/recorded drafts so IDs never collide.
+ */
+export function nextPatientLocalId(existingIds: readonly string[], site = "Aquin"): string {
+  const prefix = sitePrefixOf(site);
+  const pattern = new RegExp(`^${prefix}-(\\d+)$`, "i");
+  const used = new Set<string>();
+  let max = 0;
+  for (const raw of existingIds) {
+    const id = raw.trim().toUpperCase();
+    if (!id) continue;
+    used.add(id);
+    const match = pattern.exec(id);
+    if (match?.[1]) {
+      const n = Number.parseInt(match[1], 10);
+      if (Number.isFinite(n) && n > max) max = n;
+    }
+  }
+  let n = max + 1;
+  while (used.has(`${prefix}-${String(n).padStart(4, "0")}`)) n++;
+  return `${prefix}-${String(n).padStart(4, "0")}`;
+}
+
 /** Generates a short human-friendly local ticket ID (e.g. `AQ-0001`, `S1-0002`). */
 export function nextTicketId(drafts: readonly VisitDraft[], site = "Aquin"): string {
-  const prefix = site.toLowerCase().includes("satellite")
-    ? `S${site.match(/\d+/)?.[0] ?? "C"}`
-    : "AQ";
+  const prefix = sitePrefixOf(site);
   const used = new Set(drafts.map((d) => d.id.toUpperCase()));
   let n = drafts.length + 1;
   while (used.has(`${prefix}-${String(n).padStart(4, "0")}`)) n++;

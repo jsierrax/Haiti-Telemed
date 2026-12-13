@@ -39,11 +39,13 @@ describe("multi-station clinic workflow UI", () => {
     render(<ClinicPage settings={settings} />);
     await screen.findByTestId("stations-workspace");
 
-    // 1. Welcome desk check-in
+    // 1. Welcome desk check-in: Clinic's patient ID is prefilled with the next sequential ID.
+    const localIdInput = screen.getByLabelText("Clinic's patient ID") as HTMLInputElement;
+    expect(localIdInput.value).toBe("AQ-0001");
     fireEvent.change(screen.getByLabelText("Patient's pseudonym"), {
       target: { value: PATIENT_CARD },
     });
-    fireEvent.change(screen.getByLabelText("Clinic's patient ID"), {
+    fireEvent.change(localIdInput, {
       target: { value: "SYN-0099" },
     });
     fireEvent.change(screen.getByLabelText("Age"), { target: { value: "45" } });
@@ -52,6 +54,8 @@ describe("multi-station clinic workflow UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check in and send to nurse" }));
 
     expect((await screen.findByTestId("station-status")).textContent).toContain("AQ-0001");
+    // After check-in, Clinic's patient ID automatically advances for the next patient.
+    expect(localIdInput.value).toBe("AQ-0002");
 
     const openFirstRow = async () => {
       const row = await screen.findByTestId("station-draft-row");

@@ -3,14 +3,14 @@ import { toRecord } from "@telesphoros/backend/data/record";
 import { CLINICS } from "@telesphoros/backend/data/synthetic";
 import { commitmentOf, newBundle, type VisitBundle } from "@telesphoros/backend/storage/bundle";
 import { pureCircuits } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import type { VisitInput } from "../../lib/api";
 import { checkVisit, emptyVisit, type Problem, today } from "../../lib/visitForm";
 import { useAction } from "../action";
 import { stepsOf } from "../actionSteps";
 import { activityOf } from "../activity";
 import { readUrlOf } from "../chain/read";
-import { VAULT_DRAFTS_KEY, type VisitDraft } from "../clinic/drafts";
+import { nextPatientLocalId, VAULT_DRAFTS_KEY, type VisitDraft } from "../clinic/drafts";
 import StationsWorkspace from "../clinic/StationsWorkspace";
 import ActionStatus from "../components/ActionStatus";
 import QrScanner from "../components/QrScanner";
@@ -107,7 +107,11 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
 
   const [site, setSite] = useState<string>("");
   const [stage, setStage] = useState<Stage>("form");
-  const [input, setInputState] = useState<VisitInput>(emptyVisit);
+  const [input, setInputState] = useState<VisitInput>(() => {
+    const base = emptyVisit();
+    return { ...base, patient: { ...base.patient, localId: nextPatientLocalId([], "Aquin") } };
+  });
+  const [localIdEdited, setLocalIdEdited] = useState(false);
   const [patientRef, setPatientRefState] = useState("");
   const [problems, setProblems] = useState<Record<string, Problem>>({});
   const [checked, setChecked] = useState(false);
@@ -121,6 +125,24 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const [selected, setSelected] = useState<string | null>(null);
 
   const returningPatients = returningPatientsOf(visits ?? [], visitKeys);
+  const suggestedLocalId = nextPatientLocalId(
+    [
+      ...(visits ?? []).map((v) => v.visit.patient.syntheticId),
+      ...(drafts ?? []).flatMap((d) => [d.id, d.checkIn.localId]),
+    ],
+    identity?.site ?? "Aquin",
+  );
+
+  // Keep Clinic's patient ID prefilled with the next sequential ID until staff edit it or pick a returning patient.
+  useEffect(() => {
+    if (localIdEdited) return;
+    setInputState((prev) =>
+      prev.patient.localId === suggestedLocalId
+        ? prev
+        : { ...prev, patient: { ...prev.patient, localId: suggestedLocalId } },
+    );
+  }, [localIdEdited, suggestedLocalId]);
+
   const selectedPatientRef = parsePatientCard(patientRef)?.patientRef ?? "";
   const lastVisit = latestVisitFor(visits ?? [], patientRef);
   const todayVisit = latestVisitFor(visits ?? [], patientRef, today());
@@ -129,7 +151,11 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
     setScanningCard(false);
     if (ref === "") {
       setPatientRefState("");
-      const blank = { ...input, patient: emptyVisit().patient };
+      setLocalIdEdited(false);
+      const blank: VisitInput = {
+        ...input,
+        patient: { ...emptyVisit().patient, localId: suggestedLocalId },
+      };
       setInputState(blank);
       if (checked) setProblems(checkVisit(blank, "", FORM_FIELDS, FORM_LIMITS));
       if (stage === "review") setStage("form");
@@ -138,6 +164,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
     const chosenPatient = returningPatients.find((p) => p.patientRef === ref);
     if (!chosenPatient) return;
     setPatientRefState(chosenPatient.card);
+    setLocalIdEdited(true);
     const nextInput: VisitInput = {
       ...input,
       patient: {
@@ -160,6 +187,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   });
 
   const applyPatientDetails = (prev: VisitBundle) => {
+    setLocalIdEdited(true);
     setInput((v) => ({ ...v, patient: patientDetailsFrom(prev) }));
   };
 
@@ -172,6 +200,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const setInput = (f: (v: VisitInput) => VisitInput) => {
     setInputState((prev) => {
       const next = f(prev);
+      if (next.patient.localId !== prev.patient.localId) setLocalIdEdited(true);
       if (checked) setProblems(checkVisit(next, patientRef, FORM_FIELDS, FORM_LIMITS));
       return next;
     });
@@ -183,11 +212,12 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
     let nextInput = input;
     if (
       prev &&
-      input.patient.localId === "" &&
+      (!localIdEdited || input.patient.localId === "") &&
       input.patient.age === "" &&
       input.patient.sex === "" &&
       input.patient.language === ""
     ) {
+      setLocalIdEdited(true);
       nextInput = { ...input, patient: patientDetailsFrom(prev) };
       setInputState(nextInput);
     }
@@ -268,7 +298,12 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   };
 
   const another = () => {
-    setInputState(emptyVisit());
+    const base = emptyVisit();
+    setLocalIdEdited(false);
+    setInputState({
+      ...base,
+      patient: { ...base.patient, localId: suggestedLocalId },
+    });
     setPatientRefState("");
     setProblems({});
     setChecked(false);
