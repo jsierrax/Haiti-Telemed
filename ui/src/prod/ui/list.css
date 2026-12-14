@@ -569,6 +569,33 @@ details.detail-section > summary {
   margin: 0;
 }
 
+.pack-export-section {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pack-export-section .field,
+.pack-export-section .hint,
+.pack-export-section .status {
+  margin: 0;
+}
+
+.input-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.input-action-row > input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
 .split-col > .section > .item-section:first-child > .item-section__header {
   padding-top: 0;
 }
