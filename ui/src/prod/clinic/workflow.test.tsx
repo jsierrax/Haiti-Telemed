@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLang } from "../../lib/lang";
 import ClinicPage from "../pages/ClinicPage";
@@ -55,7 +55,9 @@ describe("multi-station clinic workflow UI", () => {
 
     expect((await screen.findByTestId("station-status")).textContent).toContain("AQ-0001");
     // After check-in, Clinic's patient ID automatically advances for the next patient.
-    expect(localIdInput.value).toBe("AQ-0002");
+    await waitFor(() => {
+      expect(localIdInput.value).toBe("AQ-0002");
+    });
 
     const openFirstRow = async () => {
       const row = await screen.findByTestId("station-draft-row");
@@ -104,6 +106,12 @@ describe("multi-station clinic workflow UI", () => {
     fireEvent.change(screen.getByLabelText("ECG (notes)"), { target: { value: "Normal sinus" } });
     fireEvent.click(screen.getByTestId("doctor-review-btn"));
     expect(await screen.findByText(/What becomes public: one salted commitment/)).toBeTruthy();
+    const signoffTop = screen.getByTestId("doctor-signoff-top");
+    const propsList = screen.getByTestId("detail-panel").querySelector(".station-props");
+    expect(propsList).toBeTruthy();
+    expect(
+      signoffTop.compareDocumentPosition(propsList as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("enforces PIN login gate and locks non-doctor roles out of other stations", async () => {

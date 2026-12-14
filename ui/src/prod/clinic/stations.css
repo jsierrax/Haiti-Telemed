@@ -292,8 +292,25 @@
   color: var(--text);
 }
 
+.station-signoff-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.station-signoff-top > .detail-section:first-child {
+  margin-top: 0;
+}
+
+.station-signoff-top .status {
+  margin: 0;
+}
+
 .station-commit-box {
-  margin-top: auto;
+  margin-top: 0;
   padding: var(--space-3);
   border: 1px solid var(--border-strong);
   border-left: 3px solid var(--accent);
@@ -614,8 +631,10 @@
   .patient-page .qr-tile svg,
   .patient-page .qr-tile canvas,
   .patient-page .qr-tile img {
-    max-width: 11rem;
+    width: min(82vw, 17.5rem);
+    max-width: 100%;
     height: auto;
+    aspect-ratio: 1;
   }
 
   .patient-page .qr-tile__side {

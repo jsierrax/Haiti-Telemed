@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { encodeQrPayload } from "../../components/QrCode";
 import { setLang } from "../../lib/lang";
+import { parseQrPayload } from "../qrRouter";
 import ActivityList from "./ActivityList";
 import CodeView, { tokenize } from "./CodeView";
 import CopyButton from "./CopyButton";
@@ -259,12 +261,40 @@ describe("DropZone", () => {
 });
 
 describe("QrTile", () => {
-  it("shows the code as a QR code and as text", () => {
+  it("shows the code as a QR code and as text, and opens a full-screen zoom modal", () => {
     render(
       <QrTile value="tsr1.abc" label="QR code of the request" caption="Give it to the patient." />,
     );
     expect(screen.getByRole("img", { name: "QR code of the request" })).toBeTruthy();
     expect(screen.getByText("tsr1.abc")).toBeTruthy();
     expect(screen.getByText("Give it to the patient.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Enlarge QR" }));
+    const dialog = screen.getByRole("dialog", { name: "QR code of the request" });
+    expect(dialog).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close full-screen QR" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("encodes case-insensitive patient cards in compact QR Alphanumeric mode while keeping JSON exact", () => {
+    const card = `tpc1.${"a".repeat(64)}.${"b".repeat(64)}`;
+    const encoded = encodeQrPayload(card);
+    expect(encoded.mode).toBe("Alphanumeric");
+    expect(encoded.data).toBe(card.toUpperCase());
+    // Decoded uppercase QR still routes back to the exact lowercase patientCard
+    const parsed = parseQrPayload(encoded.data);
+    expect(parsed.kind).toBe("patientCard");
+    if (parsed.kind === "patientCard") {
+      expect(parsed.raw).toBe(card);
+    }
+
+    // Rendered SVG for 134-char patient card uses 37x37 modules + 8 quiet zone = 45x45 viewBox
+    render(<QrTile value={card} label="Patient card QR" />);
+    const svg = screen.getByRole("img", { name: "Patient card QR" });
+    expect(svg.getAttribute("viewBox")).toBe("0 0 45 45");
+
+    // Case-sensitive JSON visit copy stays in Byte mode untouched
+    const json = '{"type":"telesphoros-visit","ct":"AbCdEf"}';
+    expect(encodeQrPayload(json)).toEqual({ data: json, mode: "Byte" });
   });
 });

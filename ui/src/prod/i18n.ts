@@ -579,8 +579,12 @@ const en = {
   "payer.own.hint": "Needs a funded wallet extension.",
   "payer.own.warning":
     "Warning: your wallet's address is public and the same for every transaction, so it links your pseudonyms across studies. Choose HRDF to avoid that.",
+  "qr.enlarge": "Enlarge QR",
+  "qr.close": "Close full-screen QR",
   "scan.view": "Camera view",
-  "scan.aim": "Point the camera at the QR code.",
+  "scan.aim": "Hold the phone 15–25 cm away so the QR code fits inside the frame.",
+  "scan.torch.on": "Light on",
+  "scan.torch.off": "Light off",
   "scan.cancel": "Stop the camera",
   "scan.problem.denied":
     "The camera wasn't allowed. Allow it in the browser, or open a file instead.",
@@ -1465,8 +1469,12 @@ const fr: Record<ProdKey, string> = {
   "payer.own.hint": "Demande une extension de portefeuille approvisionnée.",
   "payer.own.warning":
     "Attention : l'adresse de votre portefeuille est publique et la même pour chaque transaction, donc elle relie vos pseudonymes d'une étude à l'autre. Choisissez HRDF pour l'éviter.",
+  "qr.enlarge": "Agrandir le code QR",
+  "qr.close": "Fermer le code QR plein écran",
   "scan.view": "Vue de la caméra",
-  "scan.aim": "Dirigez la caméra vers le code QR.",
+  "scan.aim": "Tenez le téléphone à 15–25 cm pour placer le code QR dans le cadre.",
+  "scan.torch.on": "Lampe activée",
+  "scan.torch.off": "Lampe éteinte",
   "scan.cancel": "Arrêter la caméra",
   "scan.problem.denied":
     "La caméra n'a pas été autorisée. Autorisez-la dans le navigateur, ou ouvrez plutôt un fichier.",

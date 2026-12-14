@@ -1,8 +1,8 @@
 import type { VisitBundle } from "@telesphoros/backend/storage/bundle";
 import { useMemo, useState } from "react";
-import QrCode from "../../components/QrCode";
 import { useProdT } from "../i18n";
 import CopyButton from "../ui/CopyButton";
+import { ZoomableQr } from "../ui/QrTile";
 import { MIN_PASSPHRASE } from "../vault";
 import { encodeCopy, encryptCopyWithPassphrase, generatePassphrase, sealCopy } from "../visitCopy";
 
@@ -91,7 +91,7 @@ export default function VisitCopyPanel({
 
       {way === "qr" && (
         <div className="card-box" data-testid="copy-qr">
-          <QrCode value={qrText} label={t("copy.qrLabel")} />
+          <ZoomableQr value={qrText} label={t("copy.qrLabel")} className="qr--large" />
           <p className="notice" role="note">
             {encPub ? t("copy.qrEncrypted") : t("copy.qrWarning")}
           </p>

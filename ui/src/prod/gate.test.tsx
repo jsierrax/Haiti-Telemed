@@ -105,7 +105,9 @@ describe("each role's page behind its own vault", () => {
 
     page("admin", adminSettings);
     await screen.findByTestId("gate-admin-notice");
-    expect(readSpy).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(readSpy).toHaveBeenCalled();
+    });
 
     type("Secret (64 hexadecimal characters)", WRONG_ADMIN_HEX);
     type("Passphrase", "admin passphrase");
