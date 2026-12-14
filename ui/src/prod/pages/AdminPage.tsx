@@ -9,8 +9,8 @@ import LedgerPanel from "../components/LedgerPanel";
 import { useHistory } from "../history";
 import { type ProdKey, useProdT } from "../i18n";
 import { inspectorItems } from "../inspectorItems";
-import { defaultProver } from "../ProverChoice";
-import type { Prover, Settings } from "../settings";
+import { useSavedProver } from "../ProverChoice";
+import type { Settings } from "../settings";
 import RoleLayout from "../shell/RoleLayout";
 import Sidebar from "../shell/Sidebar";
 import { shortAddress } from "../shell/WalletChip";
@@ -61,7 +61,7 @@ export default function AdminPage({ settings }: { settings: Settings }) {
   const [secret, setSecret] = useVaultEntry<Uint8Array>("admin/secret");
   const [clinics, setClinics] = useVaultEntry<RegisteredClinic[]>("admin/clinics");
   const [researchers, setResearchers] = useVaultEntry<ApprovedResearcher[]>("admin/researchers");
-  const [prover, setProver] = useState<Prover>(defaultProver(settings.provers));
+  const [prover, setProver] = useSavedProver(settings.provers, "admin");
   const action = useAction("admin");
   const history = useHistory("admin");
 

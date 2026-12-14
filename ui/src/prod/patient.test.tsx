@@ -223,4 +223,37 @@ describe("the patient's page", () => {
     // The activity is a view of its own, in the sidebar.
     expect(screen.getByTestId("view-activity").textContent).toContain("Activité");
   });
+
+  it("offers Who makes the proof? on Requests and remembers the prover choice across reloads", async () => {
+    localStorage.clear();
+    const multiProver: Settings = { ...settings, provers: ["device", "service"] };
+    window.location.hash = "#/patient/requests";
+    const first = render(<PatientPage settings={multiProver} />);
+    await screen.findByLabelText("Request code");
+    fireEvent.change(screen.getByLabelText("Request code"), { target: { value: code } });
+
+    const answerRegion = screen.getByRole("region", { name: "Answer a researcher" });
+    const proverGroup = within(answerRegion).getByRole("group", { name: "Who makes the proof?" });
+    const hrdfRadio = within(proverGroup).getByRole("radio", {
+      name: "HRDF's proving service",
+    }) as HTMLInputElement;
+    expect(hrdfRadio.checked).toBe(false);
+    fireEvent.click(hrdfRadio);
+    expect(hrdfRadio.checked).toBe(true);
+    first.unmount();
+
+    // After a reload (new mount), Consents and Requests both remember HRDF's proving service.
+    window.location.hash = "#/patient/consents";
+    const second = render(<PatientPage settings={multiProver} />);
+    const consentsProver = await screen.findByRole("group", { name: "Who makes the proof?" });
+    expect(
+      (
+        within(consentsProver).getByRole("radio", {
+          name: "HRDF's proving service",
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    second.unmount();
+    localStorage.clear();
+  });
 });

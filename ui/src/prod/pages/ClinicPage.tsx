@@ -31,8 +31,8 @@ import {
 import { useHistory } from "../history";
 import { type ProdKey, useProdT } from "../i18n";
 import { inspectorItems } from "../inspectorItems";
-import { defaultProver } from "../ProverChoice";
-import type { Prover, Settings } from "../settings";
+import { useSavedProver } from "../ProverChoice";
+import type { Settings } from "../settings";
 import RoleLayout from "../shell/RoleLayout";
 import Sidebar from "../shell/Sidebar";
 import { shortAddress } from "../shell/WalletChip";
@@ -101,7 +101,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const [identity, setIdentity] = useVaultEntry<Identity>("clinic/identity");
   const [visits, setVisits] = useVaultEntry<VisitBundle[]>("clinic/visits");
   const [visitKeys, setVisitKeys] = useVaultEntry<Record<string, string>>("clinic/visitKeys");
-  const [prover, setProver] = useState<Prover>(defaultProver(settings.provers));
+  const [prover, setProver] = useSavedProver(settings.provers, "clinic");
   const action = useAction("clinic");
   const history = useHistory("clinic");
 

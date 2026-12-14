@@ -11,7 +11,7 @@ import ActionStatus, { useFailureText } from "../components/ActionStatus";
 import { addHistory, newHistoryId, useHistory } from "../history";
 import { type ProdKey, useProdT } from "../i18n";
 import { inspectorItems } from "../inspectorItems";
-import { defaultProver } from "../ProverChoice";
+import { useSavedProver } from "../ProverChoice";
 import { downloadText, readProofFile } from "../proofFile";
 import { makeRequestPack } from "../requestPack";
 import {
@@ -22,7 +22,7 @@ import {
   type ExportScope,
   filterExportRows,
 } from "../researcherExport";
-import type { Prover, Settings } from "../settings";
+import type { Settings } from "../settings";
 import RoleLayout from "../shell/RoleLayout";
 import Sidebar from "../shell/Sidebar";
 import { shortAddress } from "../shell/WalletChip";
@@ -87,7 +87,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
   } = useLedger(readUrl, settings.contractAddress);
   const [requests, setRequests] = useVaultEntry<Request[]>("researcher/requests");
   const [secret, setSecret] = useVaultEntry<Uint8Array>("researcher/secret");
-  const [prover, setProver] = useState<Prover>(defaultProver(settings.provers));
+  const [prover, setProver] = useSavedProver(settings.provers, "researcher");
   const action = useAction("researcher");
   const history = useHistory("researcher");
   const [study, setStudy] = useState("");

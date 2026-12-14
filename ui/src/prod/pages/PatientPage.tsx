@@ -14,11 +14,11 @@ import { useHistory } from "../history";
 import { type ProdKey, useProdT } from "../i18n";
 import { inspectorItems } from "../inspectorItems";
 import { defaultPayer, payersFor } from "../PayerChoice";
-import { defaultProver } from "../ProverChoice";
+import { useSavedProver } from "../ProverChoice";
 import { downloadText } from "../proofFile";
 import { parseQrPayload } from "../qrRouter";
 import { hrefOf } from "../router";
-import type { Payer, Prover, Settings } from "../settings";
+import type { Payer, Settings } from "../settings";
 import BottomBar from "../shell/BottomBar";
 import RoleLayout from "../shell/RoleLayout";
 import Sidebar from "../shell/Sidebar";
@@ -73,7 +73,7 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   const [visits, setVisits] = useVaultEntry<VisitBundle[]>("patient/visits");
   const [pendingRequests, setPendingRequests] =
     useVaultEntry<PendingRequest[]>("patient/pendingRequests");
-  const [prover, setProver] = useState<Prover>(defaultProver(settings.provers));
+  const [prover, setProver] = useSavedProver(settings.provers, "patient");
   const consentPayers = payersFor(settings.payers, false);
   const answerPayers = payersFor(settings.payers, true);
   const [consentPayer, setConsentPayer] = useState<Payer>(defaultPayer(consentPayers));
@@ -665,6 +665,20 @@ export default function PatientPage({ settings }: { settings: Settings }) {
                 date: v.visit.visitDate,
                 clinic: v.visit.clinic,
               }),
+            }))}
+          />
+        )}
+        {settings.provers.length > 1 && (
+          <Segmented
+            name="answer-prover"
+            label={t("prover.legend")}
+            value={prover}
+            onChange={setProver}
+            options={settings.provers.map((p) => ({
+              value: p,
+              label: t(`prover.${p}`),
+              hint: t(`prover.${p}.hint`),
+              disabled: p === "wallet" && !connection,
             }))}
           />
         )}
