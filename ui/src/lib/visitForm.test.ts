@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_VISIT, PSEUDONYM, VISIT_FIELDS } from "../test/fixtures";
-import { checkVisit, emptyVisit, readValue, today, warningsOf } from "./visitForm";
+import {
+  checkVisit,
+  emptyVisit,
+  readValue,
+  sanitizeNumericInput,
+  today,
+  warningsOf,
+} from "./visitForm";
 
 const { fields, limits } = VISIT_FIELDS;
 const spec = (key: string) => {
@@ -16,6 +23,16 @@ describe("the visit form", () => {
     expect(readValue("101", spec("oxygen")).problem).toBe("outOfRange");
     expect(readValue("", spec("oxygen")).problem).toBe("required");
     expect(readValue("abc", spec("oxygen")).problem).toBe("notANumber");
+  });
+
+  it("strips letters and extra decimals as the user types or pastes numeric values", () => {
+    expect(sanitizeNumericInput("47abc", 0)).toBe("47");
+    expect(sanitizeNumericInput("126.5 mg/dL", 0)).toBe("1265");
+    expect(sanitizeNumericInput("abc", 0)).toBe("");
+    expect(sanitizeNumericInput("36.85", 1)).toBe("36.8");
+    expect(sanitizeNumericInput("36,85 °C", 1)).toBe("36,8");
+    expect(sanitizeNumericInput("1.049", 2)).toBe("1.04");
+    expect(sanitizeNumericInput("1.2.3", 2)).toBe("1.23");
   });
 
   it("lists every field to correct in an empty form", () => {

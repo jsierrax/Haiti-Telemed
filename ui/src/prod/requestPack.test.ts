@@ -1,5 +1,18 @@
+import {
+  type Ledger,
+  pureCircuits,
+} from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { describe, expect, it } from "vitest";
-import { makeRequestPack, nextAvailableCode, parseRequestPack } from "./requestPack";
+import {
+  decryptRequestPack,
+  encryptRequestPack,
+  inspectRequestPack,
+  makeRequestPack,
+  nextAvailableCode,
+  parseRequestPack,
+  verifyRequestPackOnLedger,
+} from "./requestPack";
+import { fromHex, toHex } from "./vault";
 
 const STUDY = "aa".repeat(32);
 const OTHER_STUDY = "ff".repeat(32);
@@ -58,5 +71,41 @@ describe("researcher request pack", () => {
         }),
       ),
     ).toBeNull();
+  });
+
+  it("encrypts and decrypts request packs with an optional passphrase and rejects wrong passphrases", async () => {
+    const pack = makeRequestPack({
+      study: STUDY,
+      studyName: "FIU diabetes 2026",
+      codes: [`tsr1.${STUDY}.${S1}`, `tsr1.${STUDY}.${S2}`],
+    });
+    const encryptedText = await encryptRequestPack(pack, "clinic-pass-123", 1000);
+    expect(encryptedText).not.toContain(S1);
+    const inspected = inspectRequestPack(encryptedText);
+    expect(inspected?.kind).toBe("encrypted");
+    if (inspected?.kind !== "encrypted") return;
+
+    expect(await decryptRequestPack(inspected.envelope, "wrong-pass")).toBeNull();
+    expect(await decryptRequestPack(inspected.envelope, "clinic-pass-123")).toEqual(pack);
+  });
+
+  it("verifies pack study and accredited request keys against the Midnight ledger", () => {
+    const pack = makeRequestPack({
+      study: STUDY,
+      studyName: "FIU diabetes 2026",
+      codes: [`tsr1.${STUDY}.${S1}`, `tsr1.${STUDY}.${S2}`],
+    });
+    const k1 = toHex(pureCircuits.requestKey(fromHex(S1), fromHex(STUDY)));
+    const ledger = {
+      studies: { member: (s: Uint8Array) => toHex(s) === STUDY },
+      requests: { member: (k: Uint8Array) => toHex(k) === k1 },
+      answers: { member: (k: Uint8Array) => toHex(k) === k1 },
+    } as unknown as Ledger;
+
+    const check = verifyRequestPackOnLedger(pack, ledger);
+    expect(check.studyOnLedger).toBe(true);
+    expect(check.verifiedCodes).toEqual([`tsr1.${STUDY}.${S1}`]);
+    expect(check.unverifiedCodes).toEqual([`tsr1.${STUDY}.${S2}`]);
+    expect(check.answeredCodes).toEqual([`tsr1.${STUDY}.${S1}`]);
   });
 });

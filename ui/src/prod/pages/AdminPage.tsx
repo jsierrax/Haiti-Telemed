@@ -1,5 +1,6 @@
 import { pureCircuits } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { sanitizeNumericInput } from "../../lib/visitForm";
 import { useAction } from "../action";
 import { stepsOf } from "../actionSteps";
 import { activityOf, dayOf } from "../activity";
@@ -320,7 +321,7 @@ export default function AdminPage({ settings }: { settings: Settings }) {
               inputMode="numeric"
               autoComplete="off"
               value={threshold}
-              onChange={(e) => setThreshold(e.target.value)}
+              onChange={(e) => setThreshold(sanitizeNumericInput(e.target.value, 0))}
             />
           </div>
           <ValidationFooter ok={studyCheck.ok} text={studyCheck.text} />

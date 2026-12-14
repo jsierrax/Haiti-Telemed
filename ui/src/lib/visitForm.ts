@@ -14,6 +14,32 @@ export type Problem =
   | "invalid"
   | "future";
 
+/**
+ * Strips non-numeric characters while typing or pasting into a clinical numeric input.
+ * - `decimals === 0`: keeps ASCII digits `0–9` only (Age, heart rate, SpO2, BP, glucose, PINs).
+ * - `decimals > 0`: keeps digits plus at most one `.` or `,` (French decimal comma) and at most
+ *   `decimals` fractional digits.
+ */
+export function sanitizeNumericInput(raw: string, decimals: number): string {
+  if (decimals <= 0) return raw.replace(/\D+/g, "");
+  let out = "";
+  let sep = "";
+  let frac = 0;
+  for (const ch of raw) {
+    if (ch >= "0" && ch <= "9") {
+      if (sep) {
+        if (frac >= decimals) continue;
+        frac += 1;
+      }
+      out += ch;
+    } else if ((ch === "." || ch === ",") && !sep) {
+      sep = ch;
+      out += ch;
+    }
+  }
+  return out;
+}
+
 /** A typed number: "36,1" and "36.1" are the same. Null with the problem when it isn't valid. */
 export function readValue(
   raw: string,

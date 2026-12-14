@@ -11,16 +11,19 @@
 import { EntryError, visitFromInput } from "@telesphoros/backend/data/entry";
 import { toRecord } from "@telesphoros/backend/data/record";
 import { commitmentOf, newBundle, type VisitBundle } from "@telesphoros/backend/storage/bundle";
-import {
-  type Ledger,
-  pureCircuits,
-} from "@telesphoros/contract/managed/telesphoros/contract/index.js";
+import type { Ledger } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { parseRequestCode } from "../../lib/requestCode";
-import { checkVisit, type Problem, readValue, today, warningsOf } from "../../lib/visitForm";
+import {
+  checkVisit,
+  type Problem,
+  readValue,
+  sanitizeNumericInput,
+  today,
+  warningsOf,
+} from "../../lib/visitForm";
 import type { useAction } from "../action";
 import { stepsOf } from "../actionSteps";
-import type { IndexerSource } from "../chain/indexer";
+import { type IndexerSource, readLedger } from "../chain/indexer";
 import ActionStatus from "../components/ActionStatus";
 import QrScanner from "../components/QrScanner";
 import VisitCopyPanel from "../components/VisitCopyPanel";
@@ -38,9 +41,13 @@ import { inspectorItems } from "../inspectorItems";
 import { parseQrPayload } from "../qrRouter";
 import {
   DISPENSER_VAULT_KEY,
+  decryptRequestPack,
+  type EncryptedRequestPack,
+  inspectRequestPack,
   nextAvailableCode,
-  parseRequestPack,
+  type RequestPack,
   type StoredDispenserPack,
+  verifyRequestPackOnLedger,
 } from "../requestPack";
 import type { Prover, Settings } from "../settings";
 import { useVaultEntry } from "../store";
@@ -198,6 +205,11 @@ export default function StationsWorkspace({
 
   // Dispenser state
   const [dispenserNote, setDispenserNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pendingEncryptedPack, setPendingEncryptedPack] = useState<EncryptedRequestPack | null>(
+    null,
+  );
+  const [packPassphrase, setPackPassphrase] = useState("");
+  const [packUnlocking, setPackUnlocking] = useState(false);
 
   // Active station form buffers (synced whenever selected draft changes)
   const [constantsForm, setConstantsForm] = useState<ConstantsData>({
@@ -655,24 +667,41 @@ export default function StationsWorkspace({
 
   // --- Welcome desk Researcher QR Dispenser ---
   const answeredCodes = new Set<string>();
+  const verifiedCodes = new Set<string>();
   if (ledger) {
     for (const pack of dispenserPacks ?? []) {
-      for (const code of pack.codes) {
-        const parsed = parseRequestCode(code);
-        if (!parsed) continue;
-        const key = pureCircuits.requestKey(fromHex(parsed.requestSecret), fromHex(parsed.study));
-        if (ledger.answers.member(key)) answeredCodes.add(code);
+      const check = verifyRequestPackOnLedger(pack, ledger);
+      for (const c of check.answeredCodes) answeredCodes.add(c);
+      if (check.studyOnLedger) {
+        for (const c of check.verifiedCodes) verifiedCodes.add(c);
       }
     }
   }
 
-  const importPackFile = async (file: File | undefined) => {
-    if (!file) return;
-    setDispenserNote(null);
-    const parsed = parseRequestPack(await file.text());
-    if (!parsed) {
-      setDispenserNote({ ok: false, text: t("dispenser.invalid") });
-      return;
+  const acceptAndStorePack = async (parsed: RequestPack) => {
+    let liveLedger = ledger;
+    if (readUrl) {
+      try {
+        liveLedger = await readLedger(readUrl, settings.contractAddress);
+      } catch {
+        // Offline or unreachable: fall back to the most recent cached ledger if any.
+      }
+    }
+    let verifiedOnLedger = false;
+    if (liveLedger) {
+      const check = verifyRequestPackOnLedger(parsed, liveLedger);
+      if (!check.studyOnLedger) {
+        setDispenserNote({ ok: false, text: t("dispenser.rejectedStudy") });
+        return;
+      }
+      if (check.unverifiedCodes.length > 0) {
+        setDispenserNote({
+          ok: false,
+          text: t("dispenser.rejectedUnaccredited", { count: check.unverifiedCodes.length }),
+        });
+        return;
+      }
+      verifiedOnLedger = true;
     }
     const stored: StoredDispenserPack = {
       id: `${parsed.study.slice(0, 8)}-${Date.now()}`,
@@ -681,14 +710,54 @@ export default function StationsWorkspace({
       importedAt: new Date().toISOString(),
       codes: parsed.codes,
       dispensed: [],
+      verifiedOnLedger,
     };
     const next = [stored, ...(dispenserPacks ?? [])];
     await setDispenserPacks(next);
     onRefreshLedger();
     setDispenserNote({
       ok: true,
-      text: t("dispenser.imported", { count: parsed.codes.length, study: parsed.studyName }),
+      text: verifiedOnLedger
+        ? t("dispenser.importedVerified", { count: parsed.codes.length, study: parsed.studyName })
+        : `${t("dispenser.imported", { count: parsed.codes.length, study: parsed.studyName })} ${t("dispenser.unverifiedOffline")}`,
     });
+  };
+
+  const importPackFile = async (file: File | undefined) => {
+    if (!file) return;
+    setDispenserNote(null);
+    setPendingEncryptedPack(null);
+    setPackPassphrase("");
+    const inspected = inspectRequestPack(await file.text());
+    if (!inspected) {
+      setDispenserNote({ ok: false, text: t("dispenser.invalid") });
+      return;
+    }
+    if (inspected.kind === "encrypted") {
+      setPendingEncryptedPack(inspected.envelope);
+      setDispenserNote({ ok: true, text: t("dispenser.passphrasePrompt") });
+      return;
+    }
+    await acceptAndStorePack(inspected.pack);
+  };
+
+  const unlockEncryptedPack = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pendingEncryptedPack || packPassphrase.trim() === "") return;
+    setPackUnlocking(true);
+    setDispenserNote(null);
+    try {
+      const decrypted = await decryptRequestPack(pendingEncryptedPack, packPassphrase.trim());
+      if (!decrypted) {
+        setDispenserNote({ ok: false, text: t("dispenser.wrongPassphrase") });
+        return;
+      }
+      setPendingEncryptedPack(null);
+      setPackPassphrase("");
+      await acceptAndStorePack(decrypted);
+    } finally {
+      setPackUnlocking(false);
+    }
   };
 
   const advanceDispenser = async (pack: StoredDispenserPack, code: string) => {
@@ -842,7 +911,7 @@ export default function StationsWorkspace({
               inputMode="numeric"
               autoComplete="off"
               value={loginPin}
-              onChange={(e) => setLoginPin(e.target.value)}
+              onChange={(e) => setLoginPin(sanitizeNumericInput(e.target.value, 0))}
             />
           </div>
           <button type="submit" className="button button--primary">
@@ -1055,7 +1124,19 @@ export default function StationsWorkspace({
   }
 
   const dispenserPack = (dispenserPacks ?? [])[0] ?? null;
-  const dispenserNext = dispenserPack ? nextAvailableCode(dispenserPack, answeredCodes) : null;
+  const dispenserPackCheck =
+    dispenserPack && ledger ? verifyRequestPackOnLedger(dispenserPack, ledger) : null;
+  const dispenserVerified =
+    dispenserPackCheck !== null
+      ? dispenserPackCheck.studyOnLedger && dispenserPackCheck.unverifiedCodes.length === 0
+      : Boolean(dispenserPack?.verifiedOnLedger);
+  const dispenserNext = dispenserPack
+    ? nextAvailableCode(dispenserPack, answeredCodes, ledger ? verifiedCodes : undefined)
+    : null;
+  const checkInAgeProblem =
+    checkInAge.trim() === ""
+      ? null
+      : readValue(checkInAge, { decimals: 0, min: 0, max: FORM_LIMITS.ageMax }).problem;
   const ungivenVisits = [...visits].reverse().filter((v) => !givenSet.has(commitmentHex(v)));
 
   return (
@@ -1221,7 +1302,7 @@ export default function StationsWorkspace({
                 type="password"
                 inputMode="numeric"
                 value={newStaffPin}
-                onChange={(e) => setNewStaffPin(e.target.value)}
+                onChange={(e) => setNewStaffPin(sanitizeNumericInput(e.target.value, 0))}
               />
             </div>
             <div className="field station-staff-submit">
@@ -1386,9 +1467,17 @@ export default function StationsWorkspace({
                     <input
                       id="checkin-age"
                       inputMode="numeric"
+                      autoComplete="off"
+                      aria-invalid={checkInAgeProblem ? true : undefined}
+                      aria-describedby={checkInAgeProblem ? "e-checkin-age" : undefined}
                       value={checkInAge}
-                      onChange={(e) => setCheckInAge(e.target.value)}
+                      onChange={(e) => setCheckInAge(sanitizeNumericInput(e.target.value, 0))}
                     />
+                    {checkInAgeProblem && (
+                      <span id="e-checkin-age" className="field__error" role="alert">
+                        {visitProblemText("age", checkInAgeProblem, t, lang)}
+                      </span>
+                    )}
                   </div>
                   <div className="field">
                     <label htmlFor="checkin-sex">{t("visit.sex")}</label>
@@ -1514,8 +1603,47 @@ export default function StationsWorkspace({
                     {dispenserNote.text}
                   </p>
                 )}
+                {pendingEncryptedPack && (
+                  <form
+                    onSubmit={(e) => void unlockEncryptedPack(e)}
+                    data-testid="dispenser-unlock-form"
+                  >
+                    <div className="field">
+                      <label htmlFor="dispenser-pack-pass">{t("dispenser.passphraseLabel")}</label>
+                      <input
+                        id="dispenser-pack-pass"
+                        className="input--wide"
+                        type="password"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={packPassphrase}
+                        onChange={(e) => setPackPassphrase(e.target.value)}
+                      />
+                    </div>
+                    <p className="actions-row">
+                      <button
+                        type="submit"
+                        className="button button--primary"
+                        disabled={packUnlocking || packPassphrase.trim() === ""}
+                        data-testid="dispenser-unlock-submit"
+                      >
+                        {t("dispenser.unlock")}
+                      </button>
+                    </p>
+                  </form>
+                )}
                 {!dispenserPack ? (
-                  <p className="muted">{t("dispenser.empty")}</p>
+                  !pendingEncryptedPack && <p className="muted">{t("dispenser.empty")}</p>
+                ) : dispenserPackCheck && !dispenserPackCheck.studyOnLedger ? (
+                  <p className="status status--error" role="alert" data-testid="dispenser-rejected">
+                    {t("dispenser.rejectedStudy")}
+                  </p>
+                ) : dispenserPackCheck && dispenserPackCheck.unverifiedCodes.length > 0 ? (
+                  <p className="status status--error" role="alert" data-testid="dispenser-rejected">
+                    {t("dispenser.rejectedUnaccredited", {
+                      count: dispenserPackCheck.unverifiedCodes.length,
+                    })}
+                  </p>
                 ) : dispenserNext?.code ? (
                   <div className="welcome-dispenser__body">
                     <div className="station-card__head">
@@ -1529,6 +1657,11 @@ export default function StationsWorkspace({
                         </Chip>
                       </span>
                     </div>
+                    {dispenserVerified && (
+                      <p data-testid="dispenser-verified-badge">
+                        <Chip kind="ledger">{t("dispenser.verified")}</Chip>
+                      </p>
+                    )}
                     <QrTile
                       value={dispenserNext.code}
                       label={t("dispenser.qrLabel")}
@@ -1625,22 +1758,36 @@ export default function StationsWorkspace({
                 {t("station.nurse.title")} — {selectedDraft.id}
               </h2>
               <div className="field-grid">
-                {CONSTANTS_FIELDS.map((f) => (
-                  <div className="field" key={f.key}>
-                    <label htmlFor={`st-${f.key}`}>
-                      {t(`field.${f.key}` as ProdKey)} <span className="muted">({f.unit})</span>
-                    </label>
-                    <input
-                      id={`st-${f.key}`}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={constantsForm[f.key as keyof ConstantsData] ?? ""}
-                      onChange={(e) =>
-                        setConstantsForm((prev) => ({ ...prev, [f.key]: e.target.value }))
-                      }
-                    />
-                  </div>
-                ))}
+                {CONSTANTS_FIELDS.map((f) => {
+                  const raw = constantsForm[f.key as keyof ConstantsData] ?? "";
+                  const problem = raw.trim() === "" ? null : readValue(raw, f).problem;
+                  return (
+                    <div className="field" key={f.key}>
+                      <label htmlFor={`st-${f.key}`}>
+                        {t(`field.${f.key}` as ProdKey)} <span className="muted">({f.unit})</span>
+                      </label>
+                      <input
+                        id={`st-${f.key}`}
+                        inputMode={f.decimals === 0 ? "numeric" : "decimal"}
+                        autoComplete="off"
+                        aria-invalid={problem ? true : undefined}
+                        aria-describedby={problem ? `e-st-${f.key}` : undefined}
+                        value={raw}
+                        onChange={(e) =>
+                          setConstantsForm((prev) => ({
+                            ...prev,
+                            [f.key]: sanitizeNumericInput(e.target.value, f.decimals),
+                          }))
+                        }
+                      />
+                      {problem && (
+                        <span id={`e-st-${f.key}`} className="field__error" role="alert">
+                          {visitProblemText(f.key, problem, t, lang)}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <div className="actions-row">
                 <button
@@ -1764,22 +1911,36 @@ export default function StationsWorkspace({
                 </div>
               )}
               <div className="field-grid">
-                {LAB_FIELDS.map((f) => (
-                  <div className="field" key={f.key}>
-                    <label htmlFor={`st-${f.key}`}>
-                      {t(`field.${f.key}` as ProdKey)} <span className="muted">({f.unit})</span>
-                    </label>
-                    <input
-                      id={`st-${f.key}`}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={String(labsForm[f.key as keyof Omit<LabsData, "partial">] ?? "")}
-                      onChange={(e) =>
-                        setLabsForm((prev) => ({ ...prev, [f.key]: e.target.value }))
-                      }
-                    />
-                  </div>
-                ))}
+                {LAB_FIELDS.map((f) => {
+                  const raw = String(labsForm[f.key as keyof Omit<LabsData, "partial">] ?? "");
+                  const problem = raw.trim() === "" ? null : readValue(raw, f).problem;
+                  return (
+                    <div className="field" key={f.key}>
+                      <label htmlFor={`st-${f.key}`}>
+                        {t(`field.${f.key}` as ProdKey)} <span className="muted">({f.unit})</span>
+                      </label>
+                      <input
+                        id={`st-${f.key}`}
+                        inputMode={f.decimals === 0 ? "numeric" : "decimal"}
+                        autoComplete="off"
+                        aria-invalid={problem ? true : undefined}
+                        aria-describedby={problem ? `e-st-${f.key}` : undefined}
+                        value={raw}
+                        onChange={(e) =>
+                          setLabsForm((prev) => ({
+                            ...prev,
+                            [f.key]: sanitizeNumericInput(e.target.value, f.decimals),
+                          }))
+                        }
+                      />
+                      {problem && (
+                        <span id={`e-st-${f.key}`} className="field__error" role="alert">
+                          {visitProblemText(f.key, problem, t, lang)}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <div className="actions-row">
                 <button

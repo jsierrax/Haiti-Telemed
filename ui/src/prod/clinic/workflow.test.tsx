@@ -9,7 +9,7 @@ import { setLang } from "../../lib/lang";
 import * as indexer from "../chain/indexer";
 import ClinicPage from "../pages/ClinicPage";
 import PatientPage from "../pages/PatientPage";
-import { makeRequestPack } from "../requestPack";
+import { encryptRequestPack, makeRequestPack } from "../requestPack";
 import { readSettings, type Settings } from "../settings";
 import { unlockedVault, vault } from "../store";
 import { freshVaults } from "../testVaults";
@@ -218,7 +218,10 @@ describe("multi-station clinic workflow UI", () => {
       answers: { member: (k: Uint8Array) => toHex(k) === answeredKey },
       clinics: { findPathForLeaf: () => null },
       registered: { member: () => false },
-      studies: { member: () => false, [Symbol.iterator]: () => [][Symbol.iterator]() },
+      studies: {
+        member: (s: Uint8Array) => toHex(s) === STUDY_HEX,
+        [Symbol.iterator]: () => [][Symbol.iterator](),
+      },
       requests: { member: () => true },
       consents: { member: () => false },
     } as unknown as Ledger;
@@ -242,6 +245,73 @@ describe("multi-station clinic workflow UI", () => {
     expect(screen.getByTestId("dispenser-remaining").textContent).toContain("1 of 2");
     expect(screen.getByTestId("dispenser-autocheck").textContent).toContain(
       "1 already answered on the ledger.",
+    );
+    expect(screen.getByTestId("dispenser-verified-badge").textContent).toContain(
+      "Verified on Midnight",
+    );
+  });
+
+  it("refuses unaccredited request packs, unlocks encrypted accredited packs, and filters letters from numeric fields", async () => {
+    const validKey = toHex(pureCircuits.requestKey(fromHex("aa".repeat(32)), fromHex(STUDY_HEX)));
+    const fakeLedger = {
+      answers: { member: () => false },
+      clinics: { findPathForLeaf: () => null },
+      registered: { member: () => false },
+      studies: {
+        member: (s: Uint8Array) => toHex(s) === STUDY_HEX,
+        [Symbol.iterator]: () => [][Symbol.iterator](),
+      },
+      requests: { member: (k: Uint8Array) => toHex(k) === validKey },
+      consents: { member: () => false },
+    } as unknown as Ledger;
+    vi.spyOn(indexer, "readLedger").mockResolvedValue(fakeLedger);
+
+    render(<ClinicPage settings={settings} />);
+    await screen.findByTestId("welcome-dispenser");
+
+    // 1. Numeric-only filtering on Age strips letters immediately
+    const ageInput = screen.getByLabelText("Age") as HTMLInputElement;
+    fireEvent.change(ageInput, { target: { value: "45yrs" } });
+    expect(ageInput.value).toBe("45");
+
+    // 2. Unaccredited pack (REQ_CODE_2 not opened on-chain) is rejected on import
+    const badPack = makeRequestPack({
+      study: STUDY_HEX,
+      studyName: "FIU diabetes 2026",
+      codes: [REQ_CODE_2],
+    });
+    const badFile = new File([JSON.stringify(badPack)], "bad.json", { type: "application/json" });
+    Object.defineProperty(badFile, "text", { value: async () => JSON.stringify(badPack) });
+    fireEvent.change(screen.getByTestId("dispenser-import-input"), {
+      target: { files: [badFile] },
+    });
+    expect(
+      await screen.findByText(/not opened on Midnight by an accredited researcher/),
+    ).toBeTruthy();
+
+    // 3. Passphrase-encrypted accredited pack unlocks cleanly and verifies on-chain
+    const goodPack = makeRequestPack({
+      study: STUDY_HEX,
+      studyName: "FIU diabetes 2026",
+      codes: [REQ_CODE_1],
+    });
+    const encJson = await encryptRequestPack(goodPack, "clinic-secret-99", 1000);
+    const encFile = new File([encJson], "pack.enc.json", { type: "application/json" });
+    Object.defineProperty(encFile, "text", { value: async () => encJson });
+    fireEvent.change(screen.getByTestId("dispenser-import-input"), {
+      target: { files: [encFile] },
+    });
+    await screen.findByTestId("dispenser-unlock-form");
+    fireEvent.change(screen.getByLabelText("Request pack passphrase"), {
+      target: { value: "clinic-secret-99" },
+    });
+    fireEvent.click(screen.getByTestId("dispenser-unlock-submit"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("dispenser-code").textContent).toBe(REQ_CODE_1);
+    });
+    expect(screen.getByTestId("dispenser-verified-badge").textContent).toContain(
+      "Verified on Midnight",
     );
   });
 });
