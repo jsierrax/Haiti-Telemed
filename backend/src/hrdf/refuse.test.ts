@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ClaimRewardsTransaction,
+  ContractCall,
   ContractDeploy,
   ContractState,
   createShieldedCoinInfo,
@@ -19,7 +20,7 @@ import {
   ZswapOutput,
 } from "@midnight-ntwrk/midnight-js-protocol/v9";
 import { describe, expect, it } from "vitest";
-import { parseProven, refuseToPay } from "./refuse.js";
+import { PATIENT_CIRCUITS, parseProven, refuseToPay, SPONSORED_CIRCUITS } from "./refuse.js";
 
 /*
   Every refusal of HRDF's fee service. The patient's and the administrator's calls are real
@@ -42,6 +43,40 @@ const proven = (name: string) => {
 describe("what HRDF's service pays for", () => {
   it("a patient's consent on this contract", () => {
     expect(refuseToPay(proven("grantConsent"), CONTRACT)).toBeNull();
+  });
+
+  it("an approved researcher's openRequest on this contract, but not clinic or admin circuits", () => {
+    const fakeCallTx = (entryPoint: string, address = CONTRACT) => {
+      const call = Object.create(ContractCall.prototype, {
+        address: { value: address },
+        entryPoint: { value: entryPoint },
+      });
+      return {
+        rewards: undefined,
+        guaranteedOffer: undefined,
+        fallibleOffer: undefined,
+        intents: new Map([
+          [
+            1,
+            {
+              guaranteedUnshieldedOffer: undefined,
+              fallibleUnshieldedOffer: undefined,
+              dustActions: undefined,
+              actions: [call],
+            },
+          ],
+        ]),
+      } as unknown as Parameters<typeof refuseToPay>[0];
+    };
+    expect(SPONSORED_CIRCUITS).toContain("openRequest");
+    expect(refuseToPay(fakeCallTx("openRequest"), CONTRACT)).toBeNull();
+    expect(refuseToPay(fakeCallTx("openRequest"), CONTRACT, PATIENT_CIRCUITS)).toBe(
+      "the circuit openRequest",
+    );
+    expect(refuseToPay(fakeCallTx("recordVisit"), CONTRACT)).toBe("the circuit recordVisit");
+    expect(refuseToPay(fakeCallTx("approveResearcher"), CONTRACT)).toBe(
+      "the circuit approveResearcher",
+    );
   });
 
   it("not another circuit: the administrator's", () => {

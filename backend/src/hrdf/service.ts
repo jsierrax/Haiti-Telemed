@@ -1,8 +1,9 @@
 /**
  * HRDF's service for the production page (doc/PREPROD_UI.md), for patients who have no wallet:
  *
- *   POST /v1/pay      pays the fee for a patient's proven transaction with HRDF's wallet, and
- *                     submits it. Only a single call to a patient's circuit on this contract.
+ *   POST /v1/pay      pays the fee for a patient's or approved researcher's proven transaction
+ *                     with HRDF's wallet, and submits it. Only a single call to a sponsored
+ *                     circuit on this contract.
  *   POST /v1/indexer  passes the page's one query, for this contract, on to the indexer. On
  *                     Preprod the indexer needs an access key that can't go in a public page.
  *   POST /check, /prove
@@ -156,14 +157,14 @@ export function createFeeService(o: FeeServiceOptions): Server {
           log(`refused to pay: ${why}`);
           throw new Refused(
             403,
-            `HRDF pays only for a patient's action on this contract, not ${why}`,
+            `HRDF pays only for a patient's or approved researcher's action on this contract, not ${why}`,
           );
         }
         if (o.limit && !o.limit.take()) {
           log("refused to pay: the daily limit is reached");
           throw new Refused(
             429,
-            "HRDF has paid for all the patients' transactions it can today: try again tomorrow, or choose another payer",
+            "HRDF has paid for all the transactions it can today: try again tomorrow, or choose another payer",
             { "retry-after": String(o.limit.secondsUntilTomorrow()) },
           );
         }

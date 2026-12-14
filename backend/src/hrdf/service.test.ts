@@ -156,7 +156,7 @@ describe("HRDF's service", () => {
     const res = await post(`${base}/v1/pay`, { tx: fixture("createStudy.hex") });
     expect(res.status).toBe(403);
     expect(((await res.json()) as { error: string }).error).toBe(
-      "HRDF pays only for a patient's action on this contract, not the circuit createStudy",
+      "HRDF pays only for a patient's or approved researcher's action on this contract, not the circuit createStudy",
     );
     expect(limit.remaining()).toBe(5);
     expect(pay).not.toHaveBeenCalled();
