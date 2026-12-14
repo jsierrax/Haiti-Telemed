@@ -1,13 +1,19 @@
 import "fake-indexeddb/auto";
+import {
+  type Ledger,
+  pureCircuits,
+} from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "../../lib/lang";
+import * as indexer from "../chain/indexer";
 import ClinicPage from "../pages/ClinicPage";
 import PatientPage from "../pages/PatientPage";
 import { makeRequestPack } from "../requestPack";
 import { readSettings, type Settings } from "../settings";
 import { unlockedVault, vault } from "../store";
 import { freshVaults } from "../testVaults";
+import { fromHex, toHex } from "../vault";
 import { createStaffAccount, STAFF_VAULT_KEY } from "./staff";
 
 const result = readSettings({
@@ -31,6 +37,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.location.hash = "#/";
 });
 
@@ -201,6 +208,41 @@ describe("multi-station clinic workflow UI", () => {
 
     fireEvent.click(screen.getByTestId("dispenser-next-btn"));
     expect(await screen.findByTestId("dispenser-exhausted")).toBeTruthy();
+  });
+
+  it("automatically skips request codes already answered on the ledger without a clinic wallet", async () => {
+    const answeredKey = toHex(
+      pureCircuits.requestKey(fromHex("aa".repeat(32)), fromHex(STUDY_HEX)),
+    );
+    const fakeLedger = {
+      answers: { member: (k: Uint8Array) => toHex(k) === answeredKey },
+      clinics: { findPathForLeaf: () => null },
+      registered: { member: () => false },
+      studies: { member: () => false, [Symbol.iterator]: () => [][Symbol.iterator]() },
+      requests: { member: () => true },
+      consents: { member: () => false },
+    } as unknown as Ledger;
+    vi.spyOn(indexer, "readLedger").mockResolvedValue(fakeLedger);
+
+    const pack = makeRequestPack({
+      study: STUDY_HEX,
+      studyName: "FIU diabetes 2026",
+      codes: [REQ_CODE_1, REQ_CODE_2],
+    });
+    render(<ClinicPage settings={settings} />);
+    await screen.findByTestId("welcome-dispenser");
+
+    const file = new File([JSON.stringify(pack)], "pack.json", { type: "application/json" });
+    Object.defineProperty(file, "text", { value: async () => JSON.stringify(pack) });
+    fireEvent.change(screen.getByTestId("dispenser-import-input"), { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("dispenser-code").textContent).toBe(REQ_CODE_2);
+    });
+    expect(screen.getByTestId("dispenser-remaining").textContent).toContain("1 of 2");
+    expect(screen.getByTestId("dispenser-autocheck").textContent).toContain(
+      "1 already answered on the ledger.",
+    );
   });
 });
 

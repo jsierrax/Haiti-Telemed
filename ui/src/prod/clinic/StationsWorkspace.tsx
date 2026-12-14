@@ -684,6 +684,7 @@ export default function StationsWorkspace({
     };
     const next = [stored, ...(dispenserPacks ?? [])];
     await setDispenserPacks(next);
+    onRefreshLedger();
     setDispenserNote({
       ok: true,
       text: t("dispenser.imported", { count: parsed.codes.length, study: parsed.studyName }),
@@ -1535,6 +1536,14 @@ export default function StationsWorkspace({
                       testId="dispenser-qr"
                       textTestId="dispenser-code"
                     />
+                    {readUrl && (
+                      <p className="hint" data-testid="dispenser-autocheck">
+                        {t("dispenser.autoCheck")}
+                        {answeredCodes.size > 0
+                          ? ` ${t("dispenser.autoChecked", { count: answeredCodes.size })}`
+                          : ""}
+                      </p>
+                    )}
                     <p className="actions-row">
                       <button
                         type="button"
@@ -1547,6 +1556,16 @@ export default function StationsWorkspace({
                       >
                         {t("dispenser.next")}
                       </button>
+                      {readUrl && (
+                        <button
+                          type="button"
+                          className="bracketed"
+                          data-testid="dispenser-refresh-btn"
+                          onClick={onRefreshLedger}
+                        >
+                          {t("dispenser.checkNow")}
+                        </button>
+                      )}
                     </p>
                   </div>
                 ) : (

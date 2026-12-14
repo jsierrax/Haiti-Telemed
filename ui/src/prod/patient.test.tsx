@@ -1,15 +1,20 @@
 import "fake-indexeddb/auto";
 import { visitFromInput } from "@telesphoros/backend/data/entry";
 import { newBundle } from "@telesphoros/backend/storage/bundle";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  type Ledger,
+  pureCircuits,
+} from "@telesphoros/contract/managed/telesphoros/contract/index.js";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "../lib/lang";
+import * as indexer from "./chain/indexer";
 import PayerChoice, { defaultPayer, payersFor } from "./PayerChoice";
 import PatientPage from "./pages/PatientPage";
 import { makeProofFile, readProofFile } from "./proofFile";
 import { readSettings, type Settings } from "./settings";
 import { freshVaults } from "./testVaults";
-import { fromHex } from "./vault";
+import { fromHex, toHex } from "./vault";
 import {
   encodeCopy,
   encryptCopyWithPassphrase,
@@ -255,5 +260,36 @@ describe("the patient's page", () => {
     ).toBe(true);
     second.unmount();
     localStorage.clear();
+  });
+
+  it("warns immediately when a scanned request code has already been answered on the ledger", async () => {
+    const answeredKey = toHex(pureCircuits.requestKey(fromHex("5a".repeat(32)), fromHex(studyHex)));
+    const fakeLedger = {
+      answers: { member: (k: Uint8Array) => toHex(k) === answeredKey },
+      answerVisits: { member: () => false },
+      requests: { member: (k: Uint8Array) => toHex(k) === answeredKey },
+      studies: {
+        member: (s: Uint8Array) => toHex(s) === studyHex,
+        lookup: () => ({ glucoseThreshold: 126n }),
+        [Symbol.iterator]: () =>
+          [[fromHex(studyHex), { glucoseThreshold: 126n }]][Symbol.iterator](),
+      },
+      consents: { member: () => false },
+      registered: { member: () => false },
+    } as unknown as Ledger;
+    vi.spyOn(indexer, "readLedger").mockResolvedValue(fakeLedger);
+
+    window.location.hash = "#/patient/requests";
+    render(<PatientPage settings={settings} />);
+    await screen.findByLabelText("Request code");
+    fireEvent.change(screen.getByLabelText("Request code"), { target: { value: code } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("request-already-answered").textContent).toContain(
+        "already been used",
+      );
+    });
+    expect((screen.getByTestId("save-pending-request") as HTMLButtonElement).disabled).toBe(true);
+    vi.restoreAllMocks();
   });
 });
