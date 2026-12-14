@@ -17,8 +17,15 @@
  */
 import { WebSocket } from "ws";
 import { network, walletConfigured, walletSeed } from "../midnight/network.js";
-import { balanceProven, createWallet, ensureDust, submitBalanced } from "../midnight/wallet.js";
+import {
+  balanceProven,
+  createWallet,
+  ensureDust,
+  submitBalanced,
+  type WalletContext,
+} from "../midnight/wallet.js";
 import { DailyLimit, fileStore } from "./limit.js";
+import { runWithWalletRecovery } from "./recovery.js";
 import { createFeeService } from "./service.js";
 
 // The wallet SDK syncs over WebSockets and expects the browser global.
@@ -49,25 +56,22 @@ const limit = new DailyLimit(
 
 const seed = network.isPublic || walletConfigured() ? walletSeed() : DEVNET_HRDF_SEED;
 console.log(`HRDF service on ${network.networkId}, for ${contract}. Syncing HRDF's wallet…`);
-const ctx = await createWallet(seed);
+let ctx: WalletContext = await createWallet(seed);
 await ensureDust(ctx);
 
-/** DUST is projected ahead of block time: retry a fee shortfall while the next block lands. */
-async function retryOnDust<T>(step: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await step();
-    } catch (err) {
-      const text = `${err} ${(err as { cause?: unknown }).cause ?? ""}`;
-      if (
-        !/Not enough Dust|Insufficient Funds|could not balance dust/.test(text) ||
-        attempt >= 12
-      ) {
-        throw err;
-      }
-      await new Promise((r) => setTimeout(r, 5000));
-    }
+const logLine = (line: string) => console.log(`${new Date().toISOString()} ${line}`);
+
+async function reconnectWallet(): Promise<WalletContext> {
+  try {
+    await ctx.close();
+  } catch {
+    // Closing a disconnected wallet may fail; continue creating a fresh synced instance.
   }
+  const fresh = await createWallet(seed);
+  await ensureDust(fresh);
+  ctx = fresh;
+  logLine("HRDF's wallet resynced");
+  return fresh;
 }
 
 const server = createFeeService({
@@ -77,11 +81,15 @@ const server = createFeeService({
   proofServer: network.proofServer,
   origins,
   limit,
-  log: (line) => console.log(`${new Date().toISOString()} ${line}`),
+  log: logLine,
   pay: (tx) =>
-    retryOnDust(async () =>
-      submitBalanced(ctx, await balanceProven(ctx, tx, new Date(Date.now() + 30 * 60_000))),
-    ),
+    runWithWalletRecovery({
+      getCtx: () => ctx,
+      reconnect: reconnectWallet,
+      log: logLine,
+      step: async (active) =>
+        submitBalanced(active, await balanceProven(active, tx, new Date(Date.now() + 30 * 60_000))),
+    }),
 });
 server.listen(port, host, () =>
   console.log(

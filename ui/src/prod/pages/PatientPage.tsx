@@ -405,6 +405,7 @@ export default function PatientPage({ settings }: { settings: Settings }) {
         <DetailSection title={t("ui.timeline")}>
           <Timeline steps={steps} label={t("steps.label")} announce={false} />
         </DetailSection>
+        {current && <ActionStatus {...current} network={settings.networkId} />}
         {current?.result && (
           <Disclosure
             publicItems={inspectorItems(current.result.disclosure.public, t)}
@@ -636,7 +637,7 @@ export default function PatientPage({ settings }: { settings: Settings }) {
                 })}
               </ul>
             )}
-            <ActionStatus {...consent} network={settings.networkId} />
+            {!panel && <ActionStatus {...consent} network={settings.networkId} />}
           </section>
         )}
       </ViewLayout>
@@ -833,11 +834,12 @@ export default function PatientPage({ settings }: { settings: Settings }) {
             )}
           </>
         )}
-        {last === "inline-consent" ? (
-          <ActionStatus {...consent} network={settings.networkId} />
-        ) : (
-          <ActionStatus {...answer} network={settings.networkId} />
-        )}
+        {!panel &&
+          (last === "inline-consent" ? (
+            <ActionStatus {...consent} network={settings.networkId} />
+          ) : (
+            <ActionStatus {...answer} network={settings.networkId} />
+          ))}
       </section>
     );
 
