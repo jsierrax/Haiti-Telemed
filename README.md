@@ -6,18 +6,34 @@ This project integrates with the Midnight Network.
 
 ## Midnight Preprod Status
 
-This repository is not yet running against Midnight Preprod.
+Telesphoros (the Midnight privacy, consent, and selective-disclosure layer for Haiti Telemedicine) is **live on Midnight Preprod** with synthetic data only.
 
-Current status:
-- Midnight integration is planned but not yet implemented in the current public MVP.
-- The present repository remains Cardano + Iagon based.
-- No `testnet-02` configuration is used in this repository.
+| Component | Live Preprod Configuration |
+| --- | --- |
+| **Network & Toolchain** | Midnight Preprod — Ledger v9, Compact `0.36.1` (`language_version 0.28`), Midnight.js `5.0.1`, Wallet SDK `2.0.1` |
+| **Contract Address** | `58864fb12dd9ad542ff667167d389aa38a1376a41cd6e43e6ef57a4824f05de4` (deployed at block `3598201`) |
+| **Web App (Custom Domain)** | `https://telesphoros.nocturnally.dev` |
+| **Web App (Cloudflare Pages)** | `https://telesphoros-preprod.pages.dev` |
+| **ZK Proving Files (Cloudflare R2)** | `https://telesphoros-zk.nocturnally.dev/c80799bc9fb5c3eb` (29 circuit/parameter files) |
+| **HRDF Fee & Proving Service** | `https://telesphoros-hrdf.nocturnally.dev` (pays patient fees without requiring a patient wallet; daily UTC cap) |
 
-Blocker:
-- Preprod migration depends on required technical support/guidance for Midnight integration.
+### Key Capabilities on Preprod
+- **Four role vaults in the browser:** Administrator (HRDF, gated by on-chain deployment secret), Clinic (5-station workflow: Welcome desk → Nurse → Triage → Labs → Doctor sign-off + Quick visit + optional Clinic LAN Hub), Patient (no wallet required, phone QR scanning, encrypted visit copies, consent/withdrawal), and Researcher (FIU, single & batch Request Packs, multi-format de-identified export in CSV/TSV/JSON/JSONL/Markdown).
+- **Zero PHI on-chain:** only salted visit commitments, study-scoped pseudonyms, and `yes`/`no` eligibility answers reach the Midnight ledger.
+- **Languages & accessibility:** English and French, light and night mode, Mono and Electric themes.
 
-Next step:
-- Once Preprod integration is available, this README will be updated with exact Preprod configuration and usage steps.
+### Common Commands
+```sh
+npm run check                  # Biome lint/format, typecheck, and contract/backend/UI tests
+npm run devnet:up              # Start local Midnight ledger v9 devnet (Docker)
+npm run preprod:deploy         # Deploy contract to Preprod and build production UI
+npm run preprod:cloudflare     # Publish UI to Cloudflare Pages and proving files to R2
+npm run preprod:hrdf-local     # Run/manage HRDF fee & proving service (--status|--logs|--stop|--start)
+npm run preprod:pause          # Put Preprod site offline (HTTP 503 notice) and stop HRDF service
+npm run preprod:restart        # Bring Preprod site and HRDF service back online
+```
+
+> **Synthetic data only:** no real patient data is used until FIU IRB approval, an independent security audit, and a formal data-protection review are complete.
 
 ---
 
