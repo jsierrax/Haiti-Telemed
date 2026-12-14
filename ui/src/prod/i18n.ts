@@ -823,6 +823,19 @@ const en = {
   "dispenser.autoCheck": "Answered codes advance automatically from the ledger every 15 seconds.",
   "dispenser.autoChecked": "{count} already answered on the ledger.",
   "dispenser.checkNow": "Check ledger now",
+  "dispenser.verified": "Verified on Midnight (accredited researcher)",
+  "dispenser.unverifiedOffline":
+    "Saved offline: couldn't reach the ledger yet to verify this pack. Check the ledger before handing out codes.",
+  "dispenser.rejectedStudy": "Refused: this study is not on the Midnight ledger.",
+  "dispenser.rejectedUnaccredited":
+    "Refused: {count} code(s) in this pack were not opened on Midnight by an accredited researcher.",
+  "dispenser.importedVerified":
+    "Verified on Midnight: imported {count} accredited request codes for {study}.",
+  "dispenser.passphrasePrompt":
+    "This request pack is encrypted. Enter the researcher's passphrase to unlock and verify it.",
+  "dispenser.passphraseLabel": "Request pack passphrase",
+  "dispenser.unlock": "Unlock & verify pack",
+  "dispenser.wrongPassphrase": "Wrong passphrase or damaged request pack.",
 
   "researcher.batch.count": "How many requests to open",
   "researcher.batch.progress": "Opening request {current} of {total}…",
@@ -830,6 +843,12 @@ const en = {
   "researcher.pack.hint":
     "Exports only opened, unanswered request codes for the chosen study. Your researcher secret is never included.",
   "researcher.pack.none": "No opened waiting requests for this study yet.",
+  "researcher.pack.passphrase": "Optional passphrase to encrypt this pack (for email or chat)",
+  "researcher.pack.passphraseWeak":
+    "Leave blank for an unencrypted pack, or use at least {min} characters.",
+  "researcher.pack.exportedEncrypted":
+    "Encrypted pack downloaded ({count} codes). Share the passphrase separately with the clinic.",
+  "researcher.pack.exportedPlain": "Request pack downloaded ({count} codes).",
   "researcher.export.label": "Export data",
   "researcher.export.format": "Export format",
   "researcher.export.format.csv": "CSV (.csv)",
@@ -1724,6 +1743,19 @@ const fr: Record<ProdKey, string> = {
     "Les codes répondus avancent automatiquement depuis le registre toutes les 15 secondes.",
   "dispenser.autoChecked": "{count} déjà répondu(s) sur le registre.",
   "dispenser.checkNow": "Vérifier le registre",
+  "dispenser.verified": "Vérifié sur Midnight (chercheur accrédité)",
+  "dispenser.unverifiedOffline":
+    "Enregistré hors ligne : impossible de joindre le registre pour vérifier ce lot. Vérifiez le registre avant de distribuer les codes.",
+  "dispenser.rejectedStudy": "Refusé : cette étude n'existe pas sur le registre Midnight.",
+  "dispenser.rejectedUnaccredited":
+    "Refusé : {count} code(s) de ce lot n'ont pas été ouverts sur Midnight par un chercheur accrédité.",
+  "dispenser.importedVerified":
+    "Vérifié sur Midnight : {count} codes accrédités importés pour {study}.",
+  "dispenser.passphrasePrompt":
+    "Ce lot de demandes est chiffré. Saisissez la phrase secrète du chercheur pour le déverrouiller et le vérifier.",
+  "dispenser.passphraseLabel": "Phrase secrète du lot",
+  "dispenser.unlock": "Déverrouiller et vérifier",
+  "dispenser.wrongPassphrase": "Mauvaise phrase secrète ou lot endommagé.",
 
   "researcher.batch.count": "Nombre de demandes à ouvrir",
   "researcher.batch.progress": "Ouverture de la demande {current} sur {total}…",
@@ -1731,6 +1763,13 @@ const fr: Record<ProdKey, string> = {
   "researcher.pack.hint":
     "Exporte uniquement les codes ouverts sans réponse pour l'étude choisie. Votre secret de chercheur n'est jamais inclus.",
   "researcher.pack.none": "Aucune demande ouverte en attente pour cette étude.",
+  "researcher.pack.passphrase":
+    "Phrase secrète facultative pour chiffrer ce lot (e-mail ou messagerie)",
+  "researcher.pack.passphraseWeak":
+    "Laissez vide pour un lot non chiffré, ou utilisez au moins {min} caractères.",
+  "researcher.pack.exportedEncrypted":
+    "Lot chiffré téléchargé ({count} codes). Partagez la phrase secrète séparément avec la clinique.",
+  "researcher.pack.exportedPlain": "Lot de demandes téléchargé ({count} codes).",
   "researcher.export.label": "Exporter les données",
   "researcher.export.format": "Format d'export",
   "researcher.export.format.csv": "CSV (.csv)",

@@ -86,12 +86,30 @@ test.describe("Multi-station clinic workflow and welcome-desk researcher scan", 
     try {
       // Shared local contract simulator so Clinic, Patient, and Researcher see a live ledger
       const adminSecret = new Uint8Array(32).fill(0x5a);
+      const researcherSecret = new Uint8Array(32).fill(0x33);
       const sim = await Simulator.deploy(
         new Contract(witnesses),
         { secretKey: adminSecret, visit: null },
         pureCircuits.adminId(adminSecret),
       );
       await sim.call("createStudy", new Uint8Array(Buffer.from(STUDY_HEX, "hex")), 126n);
+      await sim.call("approveResearcher", pureCircuits.researcherId(researcherSecret));
+      sim.privateState = { secretKey: researcherSecret, visit: null };
+      await sim.call(
+        "openRequest",
+        pureCircuits.requestKey(
+          new Uint8Array(Buffer.from("aa".repeat(32), "hex")),
+          new Uint8Array(Buffer.from(STUDY_HEX, "hex")),
+        ),
+      );
+      await sim.call(
+        "openRequest",
+        pureCircuits.requestKey(
+          new Uint8Array(Buffer.from("bb".repeat(32), "hex")),
+          new Uint8Array(Buffer.from(STUDY_HEX, "hex")),
+        ),
+      );
+      sim.privateState = { secretKey: adminSecret, visit: null };
       const serializeState = () => {
         const cs = new ContractState();
         cs.data = sim.state;

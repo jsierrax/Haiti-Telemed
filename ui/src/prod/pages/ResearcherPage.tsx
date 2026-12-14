@@ -13,7 +13,7 @@ import { type ProdKey, useProdT } from "../i18n";
 import { inspectorItems } from "../inspectorItems";
 import { useSavedProver } from "../ProverChoice";
 import { downloadText, readProofFile } from "../proofFile";
-import { makeRequestPack } from "../requestPack";
+import { encryptRequestPack, makeRequestPack } from "../requestPack";
 import {
   buildResearcherExport,
   EXPORT_FORMATS,
@@ -30,6 +30,7 @@ import { useLedger, useVaultEntry } from "../store";
 import { studyNameOf } from "../studies";
 import ActivityList from "../ui/ActivityList";
 import Chip from "../ui/Chip";
+import CopyButton from "../ui/CopyButton";
 import { DetailPanel, DetailSection, PropertyTiles, ViewLayout } from "../ui/DetailPanel";
 import Disclosure from "../ui/Disclosure";
 import DropZone from "../ui/DropZone";
@@ -44,8 +45,9 @@ import StatusPill from "../ui/StatusPill";
 import type { Step } from "../ui/Stepper";
 import Timeline from "../ui/Timeline";
 import ValidationFooter from "../ui/ValidationFooter";
-import { fromHex, toHex } from "../vault";
+import { fromHex, MIN_PASSPHRASE, toHex } from "../vault";
 import { ICONS, useView, viewKey } from "../views";
+import { generatePassphrase } from "../visitCopy";
 import WalletPanel, { ReconnectWalletButton } from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
 
@@ -96,6 +98,8 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     null,
   );
   const [packNotice, setPackNotice] = useState<string | null>(null);
+  const [packPassphrase, setPackPassphrase] = useState("");
+  const [packEncrypting, setPackEncrypting] = useState(false);
   const [exportFormat, setExportFormat] = useState<ExportFormat>("csv");
   const [exportScope, setExportScope] = useState<ExportScope>("all");
   const [exportStudy, setExportStudy] = useState<string>("all");
@@ -164,7 +168,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     setBatchProgress(null);
   };
 
-  const exportRequestPack = (targetStudy: string) => {
+  const exportRequestPack = async (targetStudy: string) => {
     setPackNotice(null);
     const studyWaiting = rows.filter(
       (row) => row.r.study === targetStudy && row.status === "waiting",
@@ -173,16 +177,33 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
       setPackNotice(t("researcher.pack.none"));
       return;
     }
+    const pass = packPassphrase.trim();
+    if (pass !== "" && pass.length < MIN_PASSPHRASE) {
+      setPackNotice(t("researcher.pack.passphraseWeak", { min: MIN_PASSPHRASE }));
+      return;
+    }
     const name = studyNameOf(fromHex(targetStudy));
     const pack = makeRequestPack({
       study: targetStudy,
       studyName: name,
       codes: studyWaiting.map((row) => requestCodeOf(row.r)),
     });
+    if (pass !== "") {
+      setPackEncrypting(true);
+      try {
+        const encrypted = await encryptRequestPack(pack, pass);
+        downloadText(`${encrypted}\n`, `request-pack-${targetStudy.slice(0, 8)}.enc.json`);
+        setPackNotice(t("researcher.pack.exportedEncrypted", { count: pack.codes.length }));
+      } finally {
+        setPackEncrypting(false);
+      }
+      return;
+    }
     downloadText(
       `${JSON.stringify(pack, null, 2)}\n`,
       `request-pack-${targetStudy.slice(0, 8)}.json`,
     );
+    setPackNotice(t("researcher.pack.exportedPlain", { count: pack.codes.length }));
   };
 
   const payFile = async (file: File) => {
@@ -686,16 +707,52 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
                 {t("researcher.new.create")}
               </PrimaryButton>
               {study !== "" && (
-                <div className="actions-row">
-                  <button
-                    type="button"
-                    className="bracketed"
-                    data-testid="export-request-pack"
-                    onClick={() => exportRequestPack(study)}
-                  >
-                    {t("researcher.pack.export")}
-                  </button>
-                </div>
+                <>
+                  <div className="field">
+                    <label htmlFor="pack-passphrase">{t("researcher.pack.passphrase")}</label>
+                    <div className="actions-row">
+                      <input
+                        id="pack-passphrase"
+                        className="input--wide"
+                        type="text"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={packPassphrase}
+                        onChange={(e) => {
+                          setPackPassphrase(e.target.value);
+                          setPackNotice(null);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="bracketed"
+                        onClick={() => {
+                          setPackPassphrase(generatePassphrase());
+                          setPackNotice(null);
+                        }}
+                      >
+                        {t("copy.generate")}
+                      </button>
+                      {packPassphrase.trim() !== "" && (
+                        <CopyButton
+                          text={packPassphrase.trim()}
+                          label={t("researcher.pack.passphrase")}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <div className="actions-row">
+                    <button
+                      type="button"
+                      className="bracketed"
+                      data-testid="export-request-pack"
+                      disabled={packEncrypting}
+                      onClick={() => void exportRequestPack(study)}
+                    >
+                      {packEncrypting ? t("copy.encrypting") : t("researcher.pack.export")}
+                    </button>
+                  </div>
+                </>
               )}
               <p className="hint">{t("researcher.pack.hint")}</p>
               {packNotice && (
@@ -776,7 +833,8 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
                   type="button"
                   className="bracketed"
                   data-testid={`export-pack-${s.slice(0, 8)}`}
-                  onClick={() => exportRequestPack(s)}
+                  disabled={packEncrypting}
+                  onClick={() => void exportRequestPack(s)}
                 >
                   {t("researcher.pack.export")} ({studyNameOf(fromHex(s))})
                 </button>

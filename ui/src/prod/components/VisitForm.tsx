@@ -1,7 +1,7 @@
 import { FIELDS, LIMITS } from "@telesphoros/backend/data/fields";
 import type { VisitBundle } from "@telesphoros/backend/storage/bundle";
 import type { VisitInput } from "../../lib/api";
-import { type Problem, readValue, warningsOf } from "../../lib/visitForm";
+import { type Problem, readValue, sanitizeNumericInput, warningsOf } from "../../lib/visitForm";
 import { type ProdKey, useProdT } from "../i18n";
 import { commitmentHex, parsePatientCard } from "../visitCopy";
 
@@ -225,11 +225,11 @@ export function VisitFormFields({
       (props) => (
         <input
           {...props}
-          inputMode="decimal"
+          inputMode={f.decimals === 0 ? "numeric" : "decimal"}
           autoComplete="off"
           value={input.values[f.key] ?? ""}
           onChange={(e) => {
-            const value = e.target.value;
+            const value = sanitizeNumericInput(e.target.value, f.decimals);
             setInput((v) => ({ ...v, values: { ...v.values, [f.key]: value } }));
           }}
         />
@@ -271,7 +271,7 @@ export function VisitFormFields({
                 inputMode="numeric"
                 autoComplete="off"
                 value={input.patient.age}
-                onChange={(e) => setPatient("age", e.target.value)}
+                onChange={(e) => setPatient("age", sanitizeNumericInput(e.target.value, 0))}
               />
             ))}
             {field("sex", t("visit.sex"), (props) => (
