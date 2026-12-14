@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!**/managed",
+      "!ui/prod/public/zk",
+      "!**/dist",
+      "!**/dist-prod",
+      "!**/test-results",
+      "!**/playwright-report",
+      "!**/coverage",
+      "!**/*.md",
+      "!**/.demo-data",
+      "!ui/src/styles.css",
+      "!**/*.svg"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "linter": { "rules": { "preset": "recommended" } },
+  "javascript": { "formatter": { "quoteStyle": "double" } }
+}

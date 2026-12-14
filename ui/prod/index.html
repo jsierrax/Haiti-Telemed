@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      // Light or night mode, applied before the page is drawn so it never flashes in the wrong
+      // colors: the saved pick, or else the system setting. See src/lib/theme.ts.
+      (() => {
+        var theme;
+        try {
+          theme = localStorage.getItem("theme");
+        } catch (_e) {}
+        if (theme !== "light" && theme !== "dark") {
+          // Light unless the system asks for night, as in Metis (src/prod/theme.css).
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.dataset.theme = theme;
+        if (theme === "light") {
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#ffffff");
+        }
+        // Mono or Electric colours (src/prod/themeSet.ts).
+        try {
+          if (localStorage.getItem("theme-set") === "electric") {
+            document.documentElement.dataset.set = "electric";
+          }
+        } catch (_e) {}
+        // English or French, the same way: the saved pick, or else the browser's language.
+        // See src/lib/i18n.ts.
+        var lang;
+        try {
+          lang = localStorage.getItem("lang");
+        } catch (_e) {}
+        if (lang !== "en" && lang !== "fr") {
+          lang = (navigator.language || "").toLowerCase().indexOf("fr") === 0 ? "fr" : "en";
+        }
+        document.documentElement.lang = lang;
+      })();
+    </script>
+    <meta name="description" content="Haiti telemedicine data protection on Midnight. Synthetic data only." />
+    <title>Telesphoros: data protection on Midnight</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/prod/main.tsx"></script>
+  </body>
+</html>

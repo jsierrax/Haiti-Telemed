@@ -1,0 +1,10 @@
+// The smallest contract that proves the toolchain works: compile, test, deploy.
+pragma language_version >= 0.28;
+
+import CompactStandardLibrary;
+
+export ledger count: Counter;
+
+export circuit increment(): [] {
+  count.increment(1);
+}

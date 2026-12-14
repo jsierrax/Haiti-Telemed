@@ -1,0 +1,49 @@
+{
+  "name": "telesphoros",
+  "private": true,
+  "type": "module",
+  "description": "Haiti Telemedicine data protection demo on Midnight: visit commitments, consent and selective disclosure, with synthetic data only.",
+  "license": "MIT",
+  "workspaces": [
+    "contract",
+    "backend",
+    "ui"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "compile": "npm run compile --workspace contract",
+    "compile:zk": "npm run compile:zk --workspace contract",
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome check --write .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "check": "npm run lint && npm run compile && npm run typecheck && npm run test",
+    "devnet:up": "devnet/fetch-params.sh && docker compose -f devnet/compose.yml up -d --wait",
+    "devnet:down": "docker compose -f devnet/compose.yml down -v",
+    "devnet:status": "docker compose -f devnet/compose.yml ps",
+    "demo": "npm run demo --workspace backend --",
+    "cli": "npm run cli --workspace backend --",
+    "serve": "npm run serve --workspace backend --",
+    "ui": "npm run dev --workspace ui",
+    "ui:prod": "npm run dev:prod --workspace ui",
+    "test:browser": "npm run test:browser --workspace ui",
+    "preprod:deploy": "scripts/preprod-deploy.sh",
+    "preprod:hrdf": "scripts/hrdf-gcloud.sh",
+    "preprod:hrdf-local": "scripts/hrdf-local.sh",
+    "preprod:cloudflare": "scripts/cloudflare-deploy.sh",
+    "preprod:pause": "scripts/cloudflare-deploy.sh --pause",
+    "preprod:restart": "scripts/cloudflare-deploy.sh --restart",
+    "preprod:status": "scripts/cloudflare-deploy.sh --status",
+    "test:browser:devnet": "npm run devnet:contract --workspace backend && DEVNET=1 npm run test:browser --workspace ui"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.3",
+    "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "@midnight-ntwrk/onchain-runtime-v3": "3.0.0",
+    "@midnightntwrk/onchain-runtime-v4": "4.0.2"
+  }
+}

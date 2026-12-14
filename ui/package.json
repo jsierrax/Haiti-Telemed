@@ -1,0 +1,53 @@
+{
+  "name": "@telesphoros/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json",
+    "test": "vitest run",
+    "dev:prod": "npm run zk && vite --config vite.prod.config.ts",
+    "build:prod": "npm run zk && vite build --config vite.prod.config.ts",
+    "preview:prod": "vite preview --config vite.prod.config.ts",
+    "test:browser": "playwright test",
+    "zk": "node scripts/zk-assets.mjs"
+  },
+  "dependencies": {
+    "@fontsource/anonymous-pro": "5.3.0",
+    "@midnight-ntwrk/compact-runtime": "0.21.0",
+    "@midnight-ntwrk/midnight-js-contracts": "5.0.1",
+    "@midnight-ntwrk/midnight-js-fetch-zk-config-provider": "5.0.1",
+    "@midnight-ntwrk/midnight-js-http-client-proof-provider": "5.0.1",
+    "@midnight-ntwrk/midnight-js-protocol": "5.0.1",
+    "@midnight-ntwrk/midnight-js-types": "5.0.1",
+    "@midnight-ntwrk/zkir-v3": "3.2.1",
+    "@midnightntwrk/dapp-connector-api": "4.1.0",
+    "@noble/ciphers": "2.4.0",
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "@telesphoros/backend": "*",
+    "@telesphoros/contract": "0.0.0",
+    "jsqr": "1.4.0",
+    "qrcode-generator": "2.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1",
+    "@testing-library/react": "16.3.3",
+    "@types/pngjs": "6.0.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "fake-indexeddb": "6.2.7",
+    "jsdom": "30.1.3",
+    "pngjs": "7.0.0",
+    "tsx": "4.23.15",
+    "vite": "8.3.5",
+    "vite-plugin-wasm": "3.6.0",
+    "vitest": "5.0.5"
+  }
+}

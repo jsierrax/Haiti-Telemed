@@ -1,0 +1,54 @@
+{
+  "name": "@telesphoros/backend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "tsx src/generate.ts",
+    "cli": "tsx src/cli.ts",
+    "demo": "tsx src/cli.ts demo",
+    "serve": "tsx src/server.ts",
+    "smoke": "tsx src/smoke.ts",
+    "e2e": "tsx src/e2e.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "wallet": "tsx src/wallet-check.ts",
+    "wallet:new": "tsx src/wallet-new.ts",
+    "e2e:parties": "tsx src/e2e-parties.ts",
+    "devnet:contract": "TEST_SETUP_FILE=../ui/e2e/.devnet.json ADMIN_SECRET_FILE=../ui/e2e/.admin-secret.txt tsx src/deploy.ts",
+    "hrdf": "tsx src/hrdf/main.ts",
+    "clinic-hub": "tsx src/clinic-hub/main.ts",
+    "deploy": "tsx src/deploy.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./data/*": "./src/data/*.ts",
+    "./storage/bundle": "./src/storage/bundle.ts",
+    "./hrdf/refuse": "./src/hrdf/refuse.ts"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.21.0",
+    "@midnight-ntwrk/midnight-js-contracts": "5.0.1",
+    "@midnight-ntwrk/midnight-js-http-client-proof-provider": "5.0.1",
+    "@midnight-ntwrk/midnight-js-indexer-public-data-provider": "5.0.1",
+    "@midnight-ntwrk/midnight-js-level-private-state-provider": "5.0.1",
+    "@midnight-ntwrk/midnight-js-node-zk-config-provider": "5.0.1",
+    "@midnight-ntwrk/midnight-js-protocol": "5.0.1",
+    "@midnight-ntwrk/midnight-js-types": "5.0.1",
+    "@midnight-ntwrk/zkir-v3": "3.2.1",
+    "@midnightntwrk/wallet-sdk": "2.0.1",
+    "@noble/ciphers": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "@scure/bip39": "2.4.0",
+    "@telesphoros/contract": "*",
+    "effect": "3.22.4",
+    "rxjs": "7.8.2",
+    "ws": "8.21.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/ws": "8.18.1",
+    "tsx": "4.23.15",
+    "vitest": "5.0.5"
+  }
+}

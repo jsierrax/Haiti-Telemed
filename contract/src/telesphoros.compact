@@ -1,0 +1,337 @@
+// Telesphoros: visit commitments for the Haiti Telemedicine data protection demo.
+//
+// Rule: no patient data on the public ledger. The ledger holds only hashes of secrets and salted
+// commitments to visit records; every record stays off-chain, encrypted, with the clinic.
+pragma language_version >= 0.28;
+
+import CompactStandardLibrary;
+
+// ---------- Types ----------
+
+/**
+ * One visit, as the clinic recorded it. Units keep every value a whole number: temperature, BMI,
+ * hematocrit and hemoglobin are in tenths, creatinine in hundredths. `details` is a hash of the
+ * rest of the record (date, language, ECG and otoscope notes), so the commitment covers it all.
+ */
+export struct VisitRecord {
+  heartRate: Uint<16>,       // beats per minute
+  oxygen: Uint<8>,           // SpO2, percent
+  respiratoryRate: Uint<8>,  // breaths per minute
+  systolic: Uint<16>,        // mmHg
+  diastolic: Uint<16>,       // mmHg
+  temperature: Uint<16>,     // tenths of a degree Celsius
+  bmi: Uint<16>,             // tenths
+  hematocrit: Uint<16>,      // tenths of a percent
+  glucose: Uint<16>,         // mg/dL
+  hdl: Uint<16>,             // mg/dL
+  ldl: Uint<16>,             // mg/dL
+  hemoglobin: Uint<16>,      // tenths of g/dL
+  creatinine: Uint<16>,      // hundredths of mg/dL
+  details: Bytes<32>
+}
+
+/** A study patients can consent to. Its eligibility rule is public: glucose at or above the threshold. */
+export struct Study {
+  glucoseThreshold: Uint<16>  // mg/dL
+}
+
+/**
+ * What the patient keeps to prove facts about one visit: the clinic that recorded it, the record
+ * and its salt. The clinic hands it to the patient off-chain.
+ */
+export struct VisitOpening {
+  clinic: Bytes<32>,
+  record: VisitRecord,
+  salt: Bytes<32>
+}
+
+/**
+ * The answer to one eligibility request: the study, the patient's pseudonym in that study, and
+ * yes or no. Nothing else about the patient or the record.
+ */
+export struct Answer {
+  study: Bytes<32>,
+  participant: Bytes<32>,
+  eligible: Boolean
+}
+
+// ---------- Ledger ----------
+
+/** Hash of the administrator's secret, set at deployment and sealed: no circuit can change it. */
+export sealed ledger admin: Bytes<32>;
+
+/**
+ * Registered clinics, as clinic IDs. A Merkle tree, so a clinic proves it is registered without
+ * saying which clinic it is: nobody can tell which clinic recorded a visit.
+ */
+export ledger clinics: HistoricMerkleTree<10, Bytes<32>>;
+
+/**
+ * A hash of each registered clinic ID, so a clinic can't be registered twice. Like the tree, it
+ * doesn't hold the ID itself: anyone who knows an ID can check it's registered, but the ledger
+ * doesn't list the IDs.
+ */
+export ledger registered: Set<Bytes<32>>;
+
+/** Visit commitments. Each leaf hides the clinic, the patient and the record behind a salt. */
+export ledger visits: HistoricMerkleTree<20, Bytes<32>>;
+
+/** Studies, by study ID. */
+export ledger studies: Map<Bytes<32>, Study>;
+
+/**
+ * Active consents, as consent pseudonyms. A pseudonym is a hash of the patient's secret and the
+ * study ID, so each study sees a different, unlinkable pseudonym for the same patient.
+ */
+export ledger consents: Set<Bytes<32>>;
+
+/** Eligibility answers, by request key. The researcher reads the answer to their request here. */
+export ledger answers: Map<Bytes<32>, Answer>;
+
+/**
+ * The visit each participant's answers use, by study pseudonym. The first answer for a study pins
+ * a tag of its visit; later answers must use the same visit, so they always agree. The tag is a
+ * hash of the patient's secret and the visit's commitment: it can't be matched to the visit.
+ */
+export ledger answerVisits: Map<Bytes<32>, Bytes<32>>;
+
+/**
+ * Researchers the administrator approved, as researcher IDs. A Merkle tree, like the clinics: a
+ * researcher proves it is approved without saying which researcher it is.
+ */
+export ledger researchers: HistoricMerkleTree<10, Bytes<32>>;
+
+/** A hash of each approved researcher ID, so a researcher can't be approved twice. */
+export ledger approved: Set<Bytes<32>>;
+
+/**
+ * Eligibility requests opened by approved researchers, by request key. A patient can only answer
+ * a request that is here, so only approved researchers can ask.
+ */
+export ledger requests: Set<Bytes<32>>;
+
+// ---------- Witnesses: private data that never leaves the device ----------
+
+/** The caller's secret: the administrator's, a clinic's, a researcher's or a patient's, on their own device. */
+witness secretKey(): Bytes<32>;
+
+/** The path to `clinic` in the clinics tree. */
+witness clinicPath(clinic: Bytes<32>): MerkleTreePath<10, Bytes<32>>;
+
+/** The patient's private copy of the visit used for eligibility. */
+witness visitOpening(): VisitOpening;
+
+/** The path proving a researcher ID is in the approved researchers' tree. */
+witness researcherPath(researcher: Bytes<32>): MerkleTreePath<10, Bytes<32>>;
+
+/** The path to `leaf` in the visits tree. */
+witness visitPath(leaf: Bytes<32>): MerkleTreePath<20, Bytes<32>>;
+
+// ---------- Identifiers: each is a hash of a secret, with its own domain ----------
+
+export pure circuit adminId(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:admin"), sk]);
+}
+
+export pure circuit clinicId(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:clinic"), sk]);
+}
+
+/** What `registered` holds for a clinic: a hash of its ID, not the ID. */
+export pure circuit registeredTag(clinic: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:registered"), clinic]);
+}
+
+export pure circuit researcherId(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:researcher"), sk]);
+}
+
+/** What `approved` holds for a researcher: a hash of its ID, not the ID. */
+export pure circuit approvedTag(researcher: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:approved"), researcher]);
+}
+
+/**
+ * The patient's pseudonym in one clinic's visit records. The clinic learns it; it never goes
+ * on-chain. Each clinic sees a different pseudonym, so clinics can't link a patient's records.
+ */
+export pure circuit patientRef(sk: Bytes<32>, clinic: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "telesphoros:patient"), sk, clinic]);
+}
+
+/** The patient's pseudonym for one study. Only the patient can compute it. */
+export pure circuit consentTag(sk: Bytes<32>, study: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "telesphoros:consent"), sk, study]);
+}
+
+/**
+ * The commitment stored for a visit. The salt is 32 fresh random bytes per visit, so the
+ * commitment can't be found by trying likely values of the record.
+ */
+export pure circuit visitLeaf(clinic: Bytes<32>, patient: Bytes<32>, record: VisitRecord,
+                              salt: Bytes<32>): Bytes<32> {
+  return persistentCommit<[Bytes<32>, Bytes<32>, Bytes<32>, VisitRecord]>(
+    [pad(32, "telesphoros:visit"), clinic, patient, record], salt);
+}
+
+/** The tag of the visit a patient's answers use, pinned in `answerVisits`. */
+export pure circuit visitTag(sk: Bytes<32>, leaf: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "telesphoros:answer-visit"), sk, leaf]);
+}
+
+/**
+ * The key an eligibility answer is stored under. The researcher gives the patient a random
+ * request secret off-chain; only this hash of it is disclosed, so someone who sees the patient's
+ * transaction can't answer the same request first. The key includes the study, so a request for
+ * one study can't be answered through another.
+ */
+export pure circuit requestKey(requestSecret: Bytes<32>, study: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>(
+    [pad(32, "telesphoros:request"), requestSecret, study]);
+}
+
+// ---------- Deployment ----------
+
+constructor(adminHash: Bytes<32>) {
+  admin = disclose(adminHash);
+}
+
+// ---------- Clinics and visits ----------
+
+/** The administrator registers a clinic by its clinic ID, which the clinic shares off-chain. */
+export circuit registerClinic(clinic: Bytes<32>): [] {
+  assert(adminId(secretKey()) == admin, "not the administrator");
+  const tag = registeredTag(clinic);
+  assert(!registered.member(disclose(tag)), "clinic already registered");
+  registered.insert(disclose(tag));
+  clinics.insert(disclose(clinic));
+}
+
+/** Proves the caller is a registered clinic and returns its ID, without disclosing the ID. */
+circuit proveClinic(): Bytes<32> {
+  const clinic = clinicId(secretKey());
+  const path = clinicPath(clinic);
+  assert(path.leaf == clinic, "not a registered clinic");
+  assert(clinics.checkRoot(disclose(merkleTreePathRoot<10, Bytes<32>>(path))),
+         "not a registered clinic");
+  return clinic;
+}
+
+/**
+ * A registered clinic records a visit. The record, the salt and the patient's pseudonym are
+ * private inputs to the proof: only the commitment is disclosed.
+ */
+export circuit recordVisit(patient: Bytes<32>, record: VisitRecord, salt: Bytes<32>): [] {
+  const clinic = proveClinic();
+  visits.insert(disclose(visitLeaf(clinic, patient, record, salt)));
+}
+
+// ---------- Studies and consent ----------
+
+/**
+ * The administrator opens a study with its public eligibility rule. A threshold of 0 would make
+ * every consenting patient eligible, so it's refused.
+ */
+export circuit createStudy(study: Bytes<32>, glucoseThreshold: Uint<16>): [] {
+  assert(adminId(secretKey()) == admin, "not the administrator");
+  assert(!studies.member(disclose(study)), "study already exists");
+  assert(disclose(glucoseThreshold) > 0, "the threshold must be above 0");
+  studies.insert(disclose(study), Study { glucoseThreshold: disclose(glucoseThreshold) });
+}
+
+/** The patient consents to one study. Only the study's pseudonym is disclosed. */
+export circuit grantConsent(study: Bytes<32>): [] {
+  assert(studies.member(disclose(study)), "no such study");
+  const tag = consentTag(secretKey(), study);
+  assert(!consents.member(disclose(tag)), "consent already given");
+  consents.insert(disclose(tag));
+}
+
+/** The patient withdraws consent. Only the holder of the secret can compute the pseudonym. */
+export circuit revokeConsent(study: Bytes<32>): [] {
+  const tag = consentTag(secretKey(), study);
+  assert(consents.member(disclose(tag)), "no active consent for this study");
+  consents.remove(disclose(tag));
+}
+
+// ---------- Researchers and requests ----------
+
+/** The administrator approves a researcher by its researcher ID, which it shares off-chain. */
+export circuit approveResearcher(researcher: Bytes<32>): [] {
+  assert(adminId(secretKey()) == admin, "not the administrator");
+  const tag = approvedTag(researcher);
+  assert(!approved.member(disclose(tag)), "researcher already approved");
+  approved.insert(disclose(tag));
+  researchers.insert(disclose(researcher));
+}
+
+/** Proves the caller is an approved researcher, without disclosing which one. */
+circuit proveResearcher(): [] {
+  const researcher = researcherId(secretKey());
+  const path = researcherPath(researcher);
+  assert(path.leaf == researcher, "not an approved researcher");
+  assert(researchers.checkRoot(disclose(merkleTreePathRoot<10, Bytes<32>>(path))),
+         "not an approved researcher");
+}
+
+/**
+ * An approved researcher opens an eligibility request. Only the request key is disclosed: the
+ * request secret, which the researcher hands to the patient off-chain, and the study stay private.
+ */
+export circuit openRequest(request: Bytes<32>): [] {
+  proveResearcher();
+  assert(!requests.member(disclose(request)), "request already opened");
+  requests.insert(disclose(request));
+}
+
+// ---------- Eligibility: selective disclosure ----------
+
+/**
+ * The patient answers the researcher's request for `study`. The proof shows, together:
+ *
+ *   0. an approved researcher opened the request,
+ *   1. the patient has active consent for the study,
+ *   2. a registered clinic recorded a visit matching the patient's private copy of it,
+ *   3. it is the visit the patient's earlier answers for the study used, if any,
+ *   4. whether that visit's glucose is at or above the study's threshold.
+ *
+ * Only the request key, the yes/no result, the study pseudonym (already public through the
+ * consent) and the tag of the visit used are disclosed. The record, the glucose value, the
+ * clinic, the visit and the patient's secret stay private. Without active consent the proof fails
+ * and there is no answer at all.
+ */
+export circuit proveEligibility(requestSecret: Bytes<32>, study: Bytes<32>): [] {
+  const request = requestKey(requestSecret, study);
+  assert(requests.member(disclose(request)), "no request from an approved researcher");
+  assert(!answers.member(disclose(request)), "request already answered");
+  assert(studies.member(disclose(study)), "no such study");
+
+  const sk = secretKey();
+  const participant = consentTag(sk, study);
+  assert(consents.member(disclose(participant)), "no active consent for this study");
+
+  // The values come from the patient's device, so they are only trusted once they match a
+  // commitment a registered clinic recorded.
+  const visit = visitOpening();
+  const leaf = visitLeaf(visit.clinic, patientRef(sk, visit.clinic), visit.record, visit.salt);
+  const path = visitPath(leaf);
+  assert(path.leaf == leaf, "the record does not match a recorded visit");
+  assert(visits.checkRoot(disclose(merkleTreePathRoot<20, Bytes<32>>(path))),
+         "the record does not match a recorded visit");
+
+  // Every answer for the study uses the same visit, so the answers can't contradict each other.
+  const used = visitTag(sk, leaf);
+  if (answerVisits.member(disclose(participant))) {
+    assert(answerVisits.lookup(disclose(participant)) == disclose(used),
+           "answers for this study must use the same visit");
+  } else {
+    answerVisits.insert(disclose(participant), disclose(used));
+  }
+
+  const eligible = visit.record.glucose >= studies.lookup(disclose(study)).glucoseThreshold;
+  answers.insert(disclose(request), Answer {
+    study: disclose(study),
+    participant: disclose(participant),
+    eligible: disclose(eligible)
+  });
+}

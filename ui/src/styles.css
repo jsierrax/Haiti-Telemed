@@ -1,0 +1,1055 @@
+/*
+  Telesphoros demo page. The design follows honoratkablansi.com (branch typescript-V1): the same
+  color and spacing tokens, the Anonymous Pro font, the bracketed buttons and the light / night
+  switch. The sections marked "From the reference" are copied from that site's styles.css; the
+  rest is written for this page with the same tokens.
+*/
+
+/* ---------- From the reference: tokens ---------- */
+
+/*
+  Colors. Night (the default look) is white on black; light mode is the same design inverted,
+  black on white. The theme switch (src/lib/theme.ts) sets data-theme="dark" or "light" on <html>.
+  Both palettes keep the same contrast: grey text above 4.5:1, form field edges above 3:1.
+*/
+:root {
+  --bg: #000; /* page background */
+  --fg: #fff; /* titles, links, the logo, the brackets */
+  --grey: #8e8e8e; /* secondary text: dates, subtitles, menu items at rest (6.4:1) */
+  --text: #d9d9d9; /* running text */
+  --rule: #262626; /* dividers and box outlines */
+  --rule-strong: #5c5c5c; /* edge of a form field (3.1:1), so it shows before you focus it */
+  --code-bg: #1a1a1a; /* behind inline code */
+  --disabled: #4a4a4a; /* a button you cannot press */
+
+  /* scrollbars, form controls and the default page follow the theme */
+  color-scheme: dark;
+  scrollbar-color: var(--rule-strong) transparent;
+
+  --gutter: clamp(1.25rem, 5vw, 4rem);
+  /*
+    Font for the whole page. Bundled with @fontsource (imported in src/main.tsx) instead of a
+    Google Fonts link, so the page works offline and makes no third-party requests.
+  */
+  --font: "Anonymous Pro", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --mono: var(--font);
+
+  /* Multiplies every text size on the site. Set it with FONT_SCALE in src/config.ts. */
+  --font-scale: 1;
+
+  /*
+    Text sizes. Every text size on the site is one of these, so a page title, a heading or a
+    date looks the same on every page.
+  */
+  --text-xs: calc(0.875rem * var(--font-scale)); /* small print: home tagline, code blocks */
+  --text-sm: calc(1rem * var(--font-scale)); /* menus, buttons, dates, subtitles, contents */
+  --text-md: calc(1.125rem * var(--font-scale)); /* body text, post titles in lists */
+  --text-lg: calc(1.375rem * var(--font-scale)); /* small headings */
+  --text-xl: calc(clamp(1.5rem, 3vw, 1.875rem) * var(--font-scale)); /* article headings */
+
+  /* Size of the big page titles (Blog, Projects, About, post titles) and of the name on the home page. */
+  --page-title-size: calc(clamp(2rem, 4.5vw, 3rem) * var(--font-scale));
+
+  /*
+    Spacing, on a 4px grid: --space-N is N x 4px. Every margin, padding and gap uses one of
+    these.
+  */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+
+  /* Space between the top menu and the page title. Pages without the menu leave the same room. */
+  --page-top-gap: clamp(var(--space-10), 7vw, var(--space-16));
+
+  /* Social icons (home page and footers): size of each icon. */
+  --social-icon-size: 1.5rem;
+
+  /* Profile picture on the About page. Use grayscale(1) to match the black and white look. */
+  --profile-filter: none;
+
+  /* Blog list page: change these to resize it. */
+  --list-width: 61rem;
+  --list-subtitle-size: var(--text-sm);
+  --list-title-size: var(--text-md);
+  --list-date-size: var(--text-sm);
+  --list-row-padding: var(--space-4);
+
+  /* Longest line of running text: about 60-75 characters is the easiest to read. */
+  --measure: 62ch;
+
+  /* Smallest height of anything you click or tap (Apple's 44pt touch target). */
+  --hit: 2.75rem;
+}
+
+:root[data-theme="light"] {
+  --bg: #fff;
+  --fg: #000;
+  --grey: #666; /* 5.7:1 */
+  --text: #262626;
+  --rule: #dedede;
+  --rule-strong: #8f8f8f; /* 3.2:1 */
+  --code-bg: #f0f0f0;
+  --disabled: #b3b3b3;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.article) {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+
+/* ---------- From the reference: light / night switch ---------- */
+
+/* the moon or the sun between the brackets, drawn in the text color like the social icons */
+.theme-toggle__icon {
+  display: block;
+  width: 1em;
+  height: 1em;
+  background-color: currentColor;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+}
+
+/* ---------- From the reference: brackets ---------- */
+
+
+/*
+  Brackets: [ text ] drawn with borders, so their thickness is exact: 4 x the menu text's
+  stem (about 0.1em), pure white like the logo. The one look for everything you can press:
+  menu items, the Copy and Clear buttons and the blog pager. The 404 number uses it too.
+*/
+.bracketed {
+  --stem: 0.1em;
+  --bracket: calc(var(--stem) * 4);
+  position: relative;
+  display: inline-block;
+  padding: 0.5em 1.1em;
+  color: var(--grey);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.bracketed::before,
+.bracketed::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 0.65em;
+  height: 1.2em; /* half the old bracket height (2.4em) */
+  transform: translate(0, -50%);
+  border: var(--bracket) solid var(--fg);
+  pointer-events: none;
+}
+
+.bracketed::before {
+  left: 0;
+  border-right: 0;
+}
+
+.bracketed::after {
+  right: 0;
+  border-left: 0;
+}
+
+/* Links, buttons and toggles: at least a full touch target tall; the brackets keep their size. */
+:is(a, button, summary).bracketed,
+.bracketed.is-disabled {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+  padding-block: 0;
+}
+
+button.bracketed {
+  margin: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+}
+
+:is(button, summary).bracketed {
+  cursor: pointer;
+}
+
+:is(a, button, summary).bracketed:is(:hover, :focus-visible),
+.bracketed[aria-current] {
+  color: var(--fg);
+}
+
+/* The page you are on: white, with the brackets held open (the hover look, without motion). */
+.bracketed[aria-current]::before {
+  transform: translate(-0.4em, -50%);
+}
+
+.bracketed[aria-current]::after {
+  transform: translate(0.4em, -50%);
+}
+
+/* Nothing to press: text and brackets both dimmed. */
+.bracketed.is-disabled {
+  color: var(--disabled);
+  cursor: default;
+}
+
+.bracketed.is-disabled::before,
+.bracketed.is-disabled::after {
+  border-color: currentColor;
+}
+
+/*
+  On hover or keyboard focus the brackets slide outward a little, and slide
+  back to their resting place when the pointer leaves. Skipped for people who
+  prefer reduced motion; hover is only used on devices that can really hover.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  :is(a, button, summary).bracketed::before,
+  :is(a, button, summary).bracketed::after {
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :is(a, button, summary).bracketed:focus-visible::before {
+    transform: translate(-0.4em, -50%);
+  }
+
+  :is(a, button, summary).bracketed:focus-visible::after {
+    transform: translate(0.4em, -50%);
+  }
+
+  @media (hover: hover) {
+    :is(a, button, summary).bracketed:hover::before {
+      transform: translate(-0.4em, -50%);
+    }
+
+    :is(a, button, summary).bracketed:hover::after {
+      transform: translate(0.4em, -50%);
+    }
+  }
+}
+
+/* ---------- From the reference: pages ---------- */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  max-width: var(--list-width);
+  margin: 0 auto;
+  padding: var(--space-8) var(--gutter) var(--space-12);
+}
+
+.page--wide {
+  max-width: 68rem;
+}
+
+/*
+  Name on the left; menu and the light / night switch on the right. Narrower screens keep the
+  name and the switch on the first line and give the menu a line of its own. Pages without the
+  name and menu keep only the switch, so their title starts at the same height as everywhere else.
+*/
+.page__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  min-height: var(--hit);
+  margin-bottom: var(--page-top-gap);
+}
+
+.page__nav,
+.page__top > .theme-toggle:only-child {
+  margin-left: auto;
+}
+
+@media (max-width: 52rem) {
+  .page__top > .theme-toggle {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .page__nav {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+
+.page__home {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--hit);
+  color: var(--grey);
+  font-weight: 400;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.page__home:hover,
+.page__home:focus-visible {
+  color: var(--fg);
+}
+
+.logo--small {
+  height: 1.75rem;
+}
+
+.page__main {
+  flex: 1;
+}
+.page__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
+  margin-top: var(--space-20);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--rule);
+}
+.title {
+  margin: 0 0 var(--space-8);
+  font-size: var(--page-title-size);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.lede {
+  max-width: var(--measure);
+  margin: 0 0 var(--space-10);
+  color: var(--text);
+}
+
+.page__nav ul,
+.page__footer nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* tighter on phones, so the four menu items fit on one line */
+@media (max-width: 30rem) {
+  .page__nav ul,
+  .page__footer nav ul {
+    gap: 0 var(--space-2);
+  }
+
+  .page__nav .bracketed,
+  .page__footer nav .bracketed {
+    padding-inline: 0.9em;
+  }
+
+  /* no room to hold the brackets open: the white text alone marks the current page */
+  .page__nav .bracketed[aria-current]::before,
+  .page__nav .bracketed[aria-current]::after,
+  .page__footer nav .bracketed[aria-current]::before,
+  .page__footer nav .bracketed[aria-current]::after {
+    transform: translate(0, -50%);
+  }
+}
+
+/* ---------- This page ---------- */
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+  font-weight: 700;
+}
+
+.wordmark__second {
+  margin-left: 0.6em;
+  color: var(--grey);
+  font-weight: 400;
+}
+
+/* The language and the light / night switches, together on the right of the top line. */
+.page__switches {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.muted {
+  color: var(--grey);
+  font-size: var(--text-sm);
+}
+
+.block {
+  display: block;
+}
+
+code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  background: var(--code-bg);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+
+.lede--tight {
+  margin-bottom: var(--space-6);
+}
+
+.notice {
+  max-width: var(--measure);
+  margin: 0 0 var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule-strong);
+  border-radius: 0.5rem;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.status {
+  margin: 0 0 var(--space-6);
+  color: var(--grey);
+  font-size: var(--text-sm);
+}
+
+.status--error {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.section {
+  margin-top: var(--space-16);
+}
+
+.heading {
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Patient choice: two bracketed toggles; the picked one is white with its brackets held open. */
+.patients {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label {
+  float: left;
+  margin-right: var(--space-4);
+  padding: 0;
+  color: var(--grey);
+  font-size: var(--text-sm);
+}
+
+.bracketed[aria-pressed="true"] {
+  color: var(--fg);
+}
+
+.bracketed[aria-pressed="true"]::before {
+  transform: translate(-0.4em, -50%);
+}
+
+.bracketed[aria-pressed="true"]::after {
+  transform: translate(0.4em, -50%);
+}
+
+.hint {
+  margin: var(--space-4) 0 var(--space-6);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-10);
+  padding: 0;
+  list-style: none;
+}
+
+/* Step log: newest first, one box per step. */
+.log {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log__item {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+}
+
+.log__item--refused {
+  border-color: var(--rule-strong);
+  border-style: dashed;
+}
+
+.log__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.tag {
+  padding: 0 0.5em;
+  border: 1px solid var(--fg);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.log__actions {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.log__knows {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.log__knows > div {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) 1fr;
+  gap: var(--space-4);
+}
+
+.log__knows dt {
+  color: var(--grey);
+}
+
+.log__knows dd {
+  margin: 0;
+  color: var(--text);
+}
+
+.log__tx {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+/* What an attacker sees: three boxes side by side on wide screens. */
+.columns {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.panel {
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+}
+
+.panel--wide {
+  margin-top: var(--space-4);
+}
+
+.panel__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.panel__lede,
+.panel__foot {
+  margin: 0 0 var(--space-4);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.panel__foot {
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+  color: var(--grey);
+}
+
+.kv {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.kv > div {
+  display: grid;
+  gap: 0 var(--space-3);
+}
+
+.kv dt {
+  color: var(--grey);
+}
+
+.kv dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+}
+
+.kv--grid > div {
+  grid-template-columns: 9rem 1fr;
+}
+
+/* The status and the latest step keep the steps and their result together. */
+.history summary {
+  list-style: none;
+}
+
+.history summary::-webkit-details-marker {
+  display: none;
+}
+
+.history[open] summary {
+  margin-bottom: var(--space-4);
+  color: var(--fg);
+}
+
+.history__heading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.kv .is-key dt,
+.kv .is-key dd {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.answers {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.answer {
+  font-weight: 700;
+}
+
+.answer--yes,
+.answer--no {
+  color: var(--fg);
+}
+
+.answer--none {
+  color: var(--grey);
+}
+
+.raw {
+  margin-top: var(--space-4);
+}
+
+.raw summary {
+  list-style: none;
+}
+
+.raw summary::-webkit-details-marker {
+  display: none;
+}
+
+.raw[open] summary {
+  color: var(--fg);
+}
+
+.raw pre {
+  max-height: 16rem;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.raw pre code {
+  padding: 0;
+  background: none;
+}
+
+/* ---------- Party pages ---------- */
+
+/* Six menu items don't fit beside the name: the name and the switches share the first line, and
+   the menu has a line of its own below, at every width. */
+.page__top > .page__switches {
+  order: 1;
+  margin-left: auto;
+}
+
+.page__top > .page__nav {
+  order: 2;
+  flex-basis: 100%;
+  margin-left: 0;
+}
+
+.page__home.wordmark {
+  color: var(--fg);
+}
+
+/* The role chooser: one bracketed link per page, with what it is for. */
+.roles {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-10) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .roles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.role {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+}
+
+.role__text {
+  margin: var(--space-2) 0 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Forms (the clinic's visit form) ---------- */
+
+.visit-form {
+  display: grid;
+  gap: var(--space-6);
+}
+
+/* Buttons keep their own width in the form's grid, instead of stretching across it. */
+.visit-form > .bracketed {
+  justify-self: start;
+}
+
+/* A line of text followed by bracketed buttons, spaced like the patient chooser. */
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.form-group {
+  margin: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+}
+
+.heading-sm {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* A form group's title sits in its border, with a little room on each side. */
+legend.heading-sm {
+  margin: 0;
+  padding: 0 var(--space-2);
+}
+
+.field-grid {
+  display: grid;
+  gap: var(--space-4) var(--space-5);
+}
+
+@media (min-width: 48rem) {
+  .field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .field-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.field + .field {
+  margin-top: var(--space-4);
+}
+
+.field-grid > .field + .field {
+  margin-top: 0;
+}
+
+/* In a row of fields, a label on two lines doesn't push its input below the others. */
+.field-grid > .field {
+  grid-template-rows: 1fr auto auto;
+}
+
+.field-grid > .field > label {
+  align-self: end;
+}
+
+.field label {
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.field input,
+.field select,
+.field textarea {
+  min-height: var(--hit);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: 0.25rem;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--text-md);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+
+.field [aria-invalid="true"] {
+  border-color: var(--fg);
+  border-width: 2px;
+}
+
+.input--wide {
+  width: 100%;
+  font-size: var(--text-sm);
+}
+
+.field__error {
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.warnings {
+  margin: var(--space-4) 0;
+  padding-left: var(--space-5);
+  color: var(--fg);
+  font-size: var(--text-sm);
+}
+
+.review .kv {
+  margin-bottom: var(--space-4);
+}
+
+/* ---------- Tables (the clinic's visits) ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  color: var(--grey);
+  font-weight: 400;
+}
+
+/* ---------- The patient's page ---------- */
+
+.card-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.qr {
+  width: 12rem;
+  height: 12rem;
+  flex: none;
+}
+
+/* Always dark cells on light, in both modes: many phone scanners can't read an inverted QR code.
+   The white quiet zone is drawn inside the SVG. */
+.qr__background {
+  fill: #fff;
+}
+
+.qr__cells {
+  fill: #000;
+}
+
+.break {
+  overflow-wrap: anywhere;
+  max-width: 40ch;
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.choices {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit);
+  font-size: var(--text-sm);
+}
+
+.choice input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* ---------- The administrator's page ---------- */
+
+.admin-form {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.admin-form .heading-sm {
+  margin: 0;
+  padding: 0;
+}
+
+.admin-form p {
+  margin: 0;
+}
+
+/* ---------- The production page's camera scanner ---------- */
+
+.scanner {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+.scanner__video {
+  width: 100%;
+  max-width: 28rem;
+  border: 1px solid currentColor;
+}
+
+/* Hidden on screen, still read by screen readers and usable, like a file input inside its label. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

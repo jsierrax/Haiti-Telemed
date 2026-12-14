@@ -1,0 +1,25 @@
+{
+  "name": "@telesphoros/contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "compile": "node scripts/compile.mjs --skip-zk",
+    "compile:zk": "node scripts/compile.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.21.0",
+    "@midnightntwrk/onchain-runtime-v4": "4.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "vitest": "^5.0.5"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./witnesses": "./src/witnesses.ts",
+    "./managed/*": "./src/managed/*"
+  }
+}

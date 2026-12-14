@@ -182,9 +182,9 @@ cython_debug/
 .abstra/
 
 # Visual Studio Code
-#  Visual Studio Code specific template is maintained in a separate VisualStudioCode.gitignore 
+#  Visual Studio Code specific template is maintained in a separate VisualStudioCode.gitignore
 #  that can be found at https://github.com/github/gitignore/blob/main/Global/VisualStudioCode.gitignore
-#  and can be added to the global gitignore or merged into this file. However, if you prefer, 
+#  and can be added to the global gitignore or merged into this file. However, if you prefer,
 #  you could uncomment the following to ignore the entire vscode folder
 # .vscode/
 
@@ -205,3 +205,30 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Node and the demo
+node_modules/
+contract/src/managed/
+.demo-data/
+ui/dist/
+# Midnight.js private-state stores: keys and secrets, never commit
+midnight-level-db/
+
+# The Python template above ignores every lib/ folder; the demo page keeps its helpers in one.
+!ui/src/lib/
+ui/dist-prod/
+# Playwright
+ui/test-results/
+ui/playwright-report/
+ui/prod/public/zk/
+ui/e2e/.devnet.json
+hrdf-limit.json
+ui/e2e/.timings.json
+ui/.env*.local
+ui/e2e/.admin-secret.txt
+
+# The proof server's ZK parameters, fetched by devnet/fetch-params.sh
+devnet/.zk-params/
+
+# Claude Code settings and local state
+.claude/
