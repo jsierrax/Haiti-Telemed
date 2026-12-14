@@ -865,6 +865,16 @@ export default function StationsWorkspace({
       recordedBundle &&
       selectedDraft.commitmentHex &&
       commitmentHex(recordedBundle.bundle) === selectedDraft.commitmentHex;
+    const showDoctorSignoffTop =
+      activeRole === "doctor" &&
+      Boolean(
+        steps ||
+          action.stage ||
+          action.failure ||
+          action.result ||
+          (isReviewing && canRecordVisit(activeRole)) ||
+          (isRecordedNow && recordedBundle),
+      );
 
     detailPanel = (
       <DetailPanel
@@ -876,6 +886,70 @@ export default function StationsWorkspace({
         }}
         focusOnOpen
       >
+        {showDoctorSignoffTop && (
+          <div className="station-signoff-top" data-testid="doctor-signoff-top">
+            {steps && (
+              <DetailSection title={t("ui.timeline")}>
+                <Timeline steps={steps} label={t("steps.label")} announce={false} />
+              </DetailSection>
+            )}
+            <ActionStatus {...action} network={settings.networkId} />
+
+            {isReviewing && canRecordVisit(activeRole) && (
+              <section
+                className="station-commit-box"
+                aria-label={t("clinic.review")}
+                data-testid="doctor-commit-box"
+              >
+                <div className="station-commit-box__head">
+                  <span>{t("station.doctor.readyTitle")}</span>
+                  <Chip kind="box">
+                    {t("station.doctor.verified", { count: FORM_FIELDS.length })}
+                  </Chip>
+                </div>
+                <p className="station-commit-box__note" role="note">
+                  {t("clinic.public")}
+                </p>
+                <div className="station-commit-box__foot">
+                  {canRecordOnChain ? (
+                    <PrimaryButton disabled={action.busy} onPress={() => void recordDoctorDraft()}>
+                      {t("station.doctor.finish")}
+                    </PrimaryButton>
+                  ) : (
+                    <p className="station-commit-box__note">{t("clinic.needWallet")}</p>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {action.result && (
+              <Disclosure
+                publicItems={inspectorItems(action.result.disclosure.public, t)}
+                privateItems={inspectorItems(action.result.disclosure.private, t)}
+                transaction={{
+                  id: action.result.txId,
+                  bytes: action.result.bytes,
+                  hex: action.result.provenHex,
+                }}
+              />
+            )}
+
+            {isRecordedNow && recordedBundle && (
+              <DetailSection title={t("clinic.copy")}>
+                <VisitCopyPanel bundle={recordedBundle.bundle} encPub={recordedBundle.encPub} />
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={givenSet.has(commitmentHex(recordedBundle.bundle))}
+                    onChange={(e) => void onMarkGiven(recordedBundle.bundle, e.target.checked)}
+                  />{" "}
+                  {t("clinic.given")}
+                </label>
+              </DetailSection>
+            )}
+          </div>
+        )}
+
         <dl className="station-props" aria-label={t("ui.properties")}>
           <div>
             <dt>{t("station.ticket")}</dt>
@@ -975,64 +1049,6 @@ export default function StationsWorkspace({
         )}
 
         {renderAuditStamps(selectedDraft)}
-
-        {steps && activeRole === "doctor" && (
-          <DetailSection title={t("ui.timeline")}>
-            <Timeline steps={steps} label={t("steps.label")} announce={false} />
-          </DetailSection>
-        )}
-        {activeRole === "doctor" && <ActionStatus {...action} network={settings.networkId} />}
-
-        {isReviewing && canRecordVisit(activeRole) && (
-          <section
-            className="station-commit-box"
-            aria-label={t("clinic.review")}
-            data-testid="doctor-commit-box"
-          >
-            <div className="station-commit-box__head">
-              <span>{t("station.doctor.readyTitle")}</span>
-              <Chip kind="box">{t("station.doctor.verified", { count: FORM_FIELDS.length })}</Chip>
-            </div>
-            <p className="station-commit-box__note" role="note">
-              {t("clinic.public")}
-            </p>
-            <div className="station-commit-box__foot">
-              {canRecordOnChain ? (
-                <PrimaryButton disabled={action.busy} onPress={() => void recordDoctorDraft()}>
-                  {t("station.doctor.finish")}
-                </PrimaryButton>
-              ) : (
-                <p className="station-commit-box__note">{t("clinic.needWallet")}</p>
-              )}
-            </div>
-          </section>
-        )}
-
-        {action.result && activeRole === "doctor" && (
-          <Disclosure
-            publicItems={inspectorItems(action.result.disclosure.public, t)}
-            privateItems={inspectorItems(action.result.disclosure.private, t)}
-            transaction={{
-              id: action.result.txId,
-              bytes: action.result.bytes,
-              hex: action.result.provenHex,
-            }}
-          />
-        )}
-
-        {isRecordedNow && recordedBundle && (
-          <DetailSection title={t("clinic.copy")}>
-            <VisitCopyPanel bundle={recordedBundle.bundle} encPub={recordedBundle.encPub} />
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={givenSet.has(commitmentHex(recordedBundle.bundle))}
-                onChange={(e) => void onMarkGiven(recordedBundle.bundle, e.target.checked)}
-              />{" "}
-              {t("clinic.given")}
-            </label>
-          </DetailSection>
-        )}
       </DetailPanel>
     );
   }

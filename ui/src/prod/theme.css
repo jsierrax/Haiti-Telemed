@@ -471,6 +471,10 @@ label:has(> .visually-hidden:focus-visible) {
   min-width: 0;
 }
 
+.card-box > .qr-box {
+  flex: none;
+}
+
 .roles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
@@ -791,12 +795,27 @@ label:has(> .visually-hidden:focus-visible) {
 
 .qr {
   display: block;
-  width: 10rem;
-  height: 10rem;
+  width: 14rem;
+  height: 14rem;
+  max-width: 100%;
+  aspect-ratio: 1;
   padding: var(--space-2);
   background: #fff;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   flex: none;
+}
+
+.qr--large {
+  width: min(100%, 19rem);
+  height: auto;
+}
+
+.qr--fullscreen {
+  width: min(90vw, 76vh, 30rem);
+  height: auto;
+  padding: var(--space-3);
+  border: 0;
 }
 
 .qr__background {
@@ -815,12 +834,31 @@ label:has(> .visually-hidden:focus-visible) {
   margin: var(--space-4) 0;
 }
 
-.scanner__video {
+.scanner__stage {
+  position: relative;
   width: 100%;
   max-width: 28rem;
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border);
   background: #000;
+}
+
+.scanner__video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #000;
+}
+
+.scanner__frame {
+  position: absolute;
+  inset: 14%;
+  border: 2px solid rgb(255 255 255 / 0.85);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.28);
+  pointer-events: none;
 }
 
 @media (max-width: 40rem) {
