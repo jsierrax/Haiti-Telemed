@@ -105,10 +105,9 @@ export default function VisitCopyPanel({
           {!encPub && (
             <div className="field">
               <label htmlFor="copy-passphrase">{t("copy.passphrase")}</label>
-              <div className="actions-row">
+              <div className="input-action-row">
                 <input
                   id="copy-passphrase"
-                  className="input--wide"
                   type="text"
                   autoComplete="off"
                   spellCheck={false}

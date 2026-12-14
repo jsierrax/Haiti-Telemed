@@ -707,13 +707,12 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
                 {t("researcher.new.create")}
               </PrimaryButton>
               {study !== "" && (
-                <>
+                <div className="pack-export-section">
                   <div className="field">
                     <label htmlFor="pack-passphrase">{t("researcher.pack.passphrase")}</label>
-                    <div className="actions-row">
+                    <div className="input-action-row">
                       <input
                         id="pack-passphrase"
-                        className="input--wide"
                         type="text"
                         autoComplete="off"
                         spellCheck={false}
@@ -752,13 +751,23 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
                       {packEncrypting ? t("copy.encrypting") : t("researcher.pack.export")}
                     </button>
                   </div>
-                </>
+                  <p className="hint">{t("researcher.pack.hint")}</p>
+                  {packNotice && (
+                    <p className="status" role="status">
+                      {packNotice}
+                    </p>
+                  )}
+                </div>
               )}
-              <p className="hint">{t("researcher.pack.hint")}</p>
-              {packNotice && (
-                <p className="status" role="status">
-                  {packNotice}
-                </p>
+              {study === "" && (
+                <>
+                  <p className="hint">{t("researcher.pack.hint")}</p>
+                  {packNotice && (
+                    <p className="status" role="status">
+                      {packNotice}
+                    </p>
+                  )}
+                </>
               )}
             </section>
           </ViewLayout>
