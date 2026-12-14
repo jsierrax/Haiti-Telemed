@@ -84,23 +84,13 @@ test.describe("Multi-station clinic workflow and welcome-desk researcher scan", 
     const patientCtx = await browser.newContext({ viewport: PHONE });
 
     try {
-      // --- 1. Clinic sets up site & opens Stations workspace ---
-      const clinic = await clinicCtx.newPage();
-      await clinic.goto("/#/clinic/new");
-      await openVault(clinic);
-      await clinic.locator("#clinic-site").selectOption("Aquin Community Hospital");
-      await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
-      const clinicId = (await clinic.getByTestId("clinic-id").textContent())?.trim() ?? "";
-      expect(clinicId).toMatch(/^[0-9a-f]{64}$/);
-
-      // Shared local contract simulator so Patient and Researcher see a registered clinic & study
+      // Shared local contract simulator so Clinic, Patient, and Researcher see a live ledger
       const adminSecret = new Uint8Array(32).fill(0x5a);
       const sim = await Simulator.deploy(
         new Contract(witnesses),
         { secretKey: adminSecret, visit: null },
         pureCircuits.adminId(adminSecret),
       );
-      await sim.call("registerClinic", new Uint8Array(Buffer.from(clinicId, "hex")));
       await sim.call("createStudy", new Uint8Array(Buffer.from(STUDY_HEX, "hex")), 126n);
       const serializeState = () => {
         const cs = new ContractState();
@@ -120,6 +110,18 @@ test.describe("Multi-station clinic workflow and welcome-desk researcher scan", 
         });
       };
 
+      // --- 1. Clinic sets up site & opens Stations workspace ---
+      const clinic = await clinicCtx.newPage();
+      await mockIndexer(clinic);
+      await clinic.goto("/#/clinic/new");
+      await openVault(clinic);
+      await clinic.locator("#clinic-site").selectOption("Aquin Community Hospital");
+      await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
+      const clinicId = (await clinic.getByTestId("clinic-id").textContent())?.trim() ?? "";
+      expect(clinicId).toMatch(/^[0-9a-f]{64}$/);
+      await sim.call("registerClinic", new Uint8Array(Buffer.from(clinicId, "hex")));
+      stateHex = serializeState();
+
       // --- 2. Patient on phone derives their Clinic Card for Aquin ---
       const patient = await patientCtx.newPage();
       await mockIndexer(patient);
@@ -132,8 +134,9 @@ test.describe("Multi-station clinic workflow and welcome-desk researcher scan", 
       await shot(patient, "10-patient-phone-card");
 
       // --- 3. Clinic Welcome Desk: import Researcher Request Pack & check in patient ---
-      await toView(clinic, "stations");
+      await clinic.goto("/#/clinic/stations");
       await expect(clinic.getByTestId("stations-workspace")).toBeVisible();
+      await expect(clinic.getByText(/The ledger couldn't be read/)).toHaveCount(0);
       await clinic.getByTestId("dispenser-import-input").setInputFiles(packPath);
       await expect(clinic.getByTestId("dispenser-code")).toHaveText(REQ_CODE_1);
       await expect(clinic.getByTestId("dispenser-remaining")).toContainText("2 of 2");
