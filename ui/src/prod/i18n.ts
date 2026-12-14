@@ -344,7 +344,7 @@ const en = {
   "home.patient":
     "Keep your visits, give or withdraw consent, answer a researcher. No wallet needed.",
   "home.researcher":
-    "FIU: once approved by HRDF, ask whether patients qualify and read the answers. Needs a wallet.",
+    "FIU: once approved by HRDF, ask whether patients qualify and read the answers. Own wallet or HRDF's fee service.",
   "connect.as": "Connect as {role}",
   "connect.connected": "Connected as {role}.",
   "connect.only":
@@ -665,7 +665,10 @@ const en = {
     "Connect your wallet: the page reads the ledger through it, and it pays to open your requests and for patients' proof files.",
   "researcher.new.title": "New request",
   "researcher.new.hint":
-    "Each request is for one patient. Your wallet opens it on the ledger, which proves you're approved without saying who you are; only a hash of its secret is public. The secret stays in this browser, and goes to the patient.",
+    "Each request is for one patient. Opening it on the ledger proves you're approved without saying who you are; only a hash of its secret is public. The secret stays in this browser, and goes to the patient.",
+  "researcher.payer.hrdf.hint":
+    "HRDF's service pays the transaction fee for approved researchers (within its daily limit). No wallet needed.",
+  "researcher.wallet.notConnected": "Not connected (optional when HRDF pays)",
   "researcher.new.study": "Study",
   "researcher.new.create": "Open a request",
   "researcher.new.qrLabel": "QR code of the request code",
@@ -1253,7 +1256,7 @@ const fr: Record<ProdKey, string> = {
   "home.patient":
     "Garder vos consultations, donner ou retirer votre consentement, répondre à un chercheur. Sans portefeuille.",
   "home.researcher":
-    "FIU : une fois approuvé par HRDF, demander si des patients remplissent les critères et lire les réponses. Portefeuille nécessaire.",
+    "FIU : une fois approuvé par HRDF, demander si des patients remplissent les critères et lire les réponses. Portefeuille propre ou service de frais de HRDF.",
   "connect.as": "Se connecter : {role}",
   "connect.connected": "Connecté : {role}.",
   "connect.only":
@@ -1582,7 +1585,10 @@ const fr: Record<ProdKey, string> = {
     "Connectez votre portefeuille : la page lit le registre à travers lui, et il paie l'ouverture de vos demandes et les fichiers de preuve des patients.",
   "researcher.new.title": "Nouvelle demande",
   "researcher.new.hint":
-    "Chaque demande est pour un patient. Votre portefeuille l'ouvre dans le registre, ce qui prouve que vous êtes approuvé sans dire qui vous êtes ; seul un hachage de son secret est public. Le secret reste dans ce navigateur, et va au patient.",
+    "Chaque demande est pour un patient. L'ouvrir dans le registre prouve que vous êtes approuvé sans dire qui vous êtes ; seul un hachage de son secret est public. Le secret reste dans ce navigateur, et va au patient.",
+  "researcher.payer.hrdf.hint":
+    "Le service de HRDF paie les frais de transaction pour les chercheurs approuvés (dans la limite quotidienne). Aucun portefeuille requis.",
+  "researcher.wallet.notConnected": "Non connecté (facultatif quand HRDF paie)",
   "researcher.new.study": "Étude",
   "researcher.new.create": "Ouvrir une demande",
   "researcher.new.qrLabel": "Code QR du code de demande",

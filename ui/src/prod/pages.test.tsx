@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "../lib/lang";
 import { parseRequestCode } from "../lib/requestCode";
 import { emptyVisit } from "../lib/visitForm";
+import * as callModule from "./chain/call";
+import * as hrdfModule from "./chain/hrdf";
 import * as indexer from "./chain/indexer";
+import * as proversModule from "./chain/provers";
+import * as readModule from "./chain/read";
 import LedgerPanel from "./components/LedgerPanel";
 import {
   GROUP_FIELDS,
@@ -283,6 +287,65 @@ describe("the researcher's page", () => {
     expect(mdMime).toBe("text/markdown;charset=utf-8");
     expect(mdText).toContain("# Telesphoros Research Answers Export");
     expect(mdText).toContain("| Glucose | >= 140 |");
+  });
+
+  it("offers HRDF as a fee payer option for researchers and allows opening requests without a wallet", async () => {
+    localStorage.removeItem("telesphoros:payer:researcher");
+    const hrdfRes = readSettings({
+      VITE_CONTRACT_ADDRESS: "ab".repeat(32),
+      VITE_NETWORK_ID: "undeployed",
+      VITE_PROVERS: "device,service",
+      VITE_PAYERS: "hrdf,own",
+      VITE_HRDF_SERVICE: "http://127.0.0.1:8790",
+    });
+    const hrdfSettings = (hrdfRes.ok ? hrdfRes.settings : null) as Settings;
+    const studyBytes = studyIdOf("Glucose") as Uint8Array;
+    const studyHex = toHex(studyBytes);
+
+    const v = await vault("researcher");
+    await v.put("researcher/secret", new Uint8Array(32).fill(9));
+
+    const fakeLedger = {
+      studies: [[studyBytes, { glucoseThreshold: 126n }]],
+      researchers: { findPathForLeaf: () => ({ leaf: new Uint8Array(32), path: [] }) },
+      requests: { member: () => false },
+      answers: { size: () => 0n, member: () => false },
+    };
+    vi.spyOn(indexer, "readLedger").mockResolvedValue(fakeLedger as never);
+    vi.spyOn(callModule, "buildCall").mockResolvedValue("unproven-tx" as never);
+    vi.spyOn(proversModule, "openProver").mockResolvedValue({
+      prove: async () => new Uint8Array([0xaa]),
+      stop: () => {},
+    } as never);
+    vi.spyOn(callModule, "proveCall").mockResolvedValue("aabb");
+    const payHrdfSpy = vi.spyOn(hrdfModule, "payWithHrdf").mockResolvedValue("tx-hrdf-1");
+    vi.spyOn(readModule, "waitForLedger").mockResolvedValue(fakeLedger as never);
+
+    window.location.hash = "#/researcher";
+    render(<ResearcherPage settings={hrdfSettings} />);
+
+    // Loads without a wallet when HRDF is offered and defaults payer to HRDF.
+    await screen.findByTestId("researcher-approved");
+    const hrdfBtn = screen.getByRole("radio", { name: "HRDF" }) as HTMLInputElement;
+    const ownBtn = screen.getByRole("radio", { name: "My own wallet" }) as HTMLInputElement;
+    expect(hrdfBtn.checked).toBe(true);
+    expect(ownBtn.checked).toBe(false);
+
+    // Pick a study and open a request paid by HRDF.
+    fireEvent.change(screen.getByLabelText("Study"), { target: { value: studyHex } });
+    const openBtn = screen.getByRole("button", { name: /Open a request/ }) as HTMLButtonElement;
+    expect(openBtn.disabled).toBe(false);
+    fireEvent.click(openBtn);
+
+    await screen.findByTestId("request-code");
+    expect(payHrdfSpy).toHaveBeenCalledTimes(1);
+    expect(payHrdfSpy).toHaveBeenCalledWith("http://127.0.0.1:8790", "aabb");
+
+    // Switching to My own wallet while disconnected disables Open a request and shows wallet connect.
+    fireEvent.click(ownBtn);
+    expect(ownBtn.checked).toBe(true);
+    expect(openBtn.disabled).toBe(true);
+    expect(localStorage.getItem("telesphoros:payer:researcher")).toBe("own");
   });
 });
 

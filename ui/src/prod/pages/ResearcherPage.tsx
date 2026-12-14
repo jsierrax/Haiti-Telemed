@@ -5,12 +5,14 @@ import { type ActionFailure, failureOf, storedFailure, useAction } from "../acti
 import { stepsOf } from "../actionSteps";
 import { activityOf, timeOf } from "../activity";
 import { type AnswerStatus, answerStatus } from "../answers";
+import { payWithHrdf } from "../chain/hrdf";
 import { payWithWallet } from "../chain/pay";
 import { readUrlOf, waitForLedger } from "../chain/read";
 import ActionStatus, { useFailureText } from "../components/ActionStatus";
 import { addHistory, newHistoryId, useHistory } from "../history";
 import { type ProdKey, useProdT } from "../i18n";
 import { inspectorItems } from "../inspectorItems";
+import { useSavedPayer } from "../PayerChoice";
 import { useSavedProver } from "../ProverChoice";
 import { downloadText, readProofFile } from "../proofFile";
 import { encryptRequestPack, makeRequestPack } from "../requestPack";
@@ -22,7 +24,7 @@ import {
   type ExportScope,
   filterExportRows,
 } from "../researcherExport";
-import type { Settings } from "../settings";
+import type { Payer, Settings } from "../settings";
 import RoleLayout from "../shell/RoleLayout";
 import Sidebar from "../shell/Sidebar";
 import { shortAddress } from "../shell/WalletChip";
@@ -80,7 +82,14 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
   const { t, lang } = useProdT();
   const failureText = useFailureText();
   const connection = useSyncExternalStore(subscribeConnection, currentConnection);
-  const readUrl = connection ? readUrlOf(settings, connection) : null;
+  const hrdfPayerAvailable = settings.payers.includes("hrdf") && Boolean(settings.hrdfService);
+  const researcherPayers: readonly Payer[] = hrdfPayerAvailable ? ["own", "hrdf"] : ["own"];
+  const [payer, setPayer] = useSavedPayer(
+    researcherPayers,
+    "researcher",
+    connection ? "own" : hrdfPayerAvailable ? "hrdf" : "own",
+  );
+  const readUrl = connection || hrdfPayerAvailable ? readUrlOf(settings, connection) : null;
   const {
     ledger,
     error: readError,
@@ -108,6 +117,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
 
   const [fileCheck, setFileCheck] = useState<{ ok: boolean; text: string } | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
+  const [filePayer, setFilePayer] = useState<Payer>("own");
   const [stage, setStage] = useState<PayStage | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
@@ -119,12 +129,18 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
   const studies = ledger ? [...ledger.studies] : [];
   const researcherId = secret ? pureCircuits.researcherId(secret) : null;
   const approved = !!(researcherId && ledger?.researchers.findPathForLeaf(researcherId));
-  const ctx = () => (connection && readUrl ? { settings, connection, prover, readUrl } : null);
+  const needsWallet = payer === "own" && !connection;
+  const ctx = (overridePayer?: Payer) => {
+    const chosenPayer = overridePayer ?? payer;
+    if (!readUrl) return null;
+    if (chosenPayer === "own" && !connection) return null;
+    return { settings, connection, prover, readUrl, payer: chosenPayer };
+  };
 
   /** Opens `r` on the ledger; its code is shown once it is there. */
-  const open = async (r: Request) => {
+  const open = async (r: Request): Promise<boolean> => {
     const c = ctx();
-    if (!c || !secret) return;
+    if (!c || !secret) return false;
     setLatest(null);
     const done = await action.run(
       {
@@ -142,7 +158,9 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
       // "not opened" before the next read.
       if (done.ledger) setLedger(done.ledger);
       setLatest(r);
+      return true;
     }
+    return false;
   };
 
   const newRequest = async () => {
@@ -163,7 +181,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
       setLatest(null);
       currentList = [...currentList, r];
       await setRequests(currentList);
-      await open(r);
+      if (!(await open(r))) break;
     }
     setBatchProgress(null);
   };
@@ -212,7 +230,10 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     setFailure(null);
     setPaid(null);
     setStage(null);
-    if (!connection || !readUrl) return;
+    if (!readUrl) return;
+    if (payer === "own" && !connection) return;
+    if (payer === "hrdf" && !settings.hrdfService) return;
+    setFilePayer(payer);
     const text = await file.text();
     const proof = readProofFile(text);
     if (!proof) return setFileProblem(t("researcher.file.notAFile"));
@@ -234,7 +255,10 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     try {
       setStage("paying");
       setStartedAt(Date.now());
-      const txId = await payWithWallet(connection, proof.tx);
+      const txId =
+        payer === "hrdf"
+          ? await payWithHrdf(settings.hrdfService as string, proof.tx)
+          : await payWithWallet(connection as NonNullable<typeof connection>, proof.tx);
       setStage("confirming");
       setStartedAt(Date.now());
       setLedger(
@@ -250,7 +274,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
         status: "landed",
         txId,
         prover: null,
-        payer: "own",
+        payer,
         ms: { paying: ms },
         bytes: proof.tx.length / 2,
       });
@@ -265,7 +289,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
         status: "failed",
         txId: null,
         prover: null,
-        payer: "own",
+        payer,
         ms: {},
         bytes: proof.tx.length / 2,
         failure: storedFailure(f),
@@ -286,7 +310,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
           {
             key: "paying",
             label: t("steps.paying"),
-            detail: t("steps.by.own"),
+            detail: t(filePayer === "hrdf" ? "steps.by.hrdf" : "steps.by.own"),
             state:
               stage === "paying"
                 ? "active"
@@ -307,7 +331,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
         ]
       : null;
 
-  const steps = stepsOf(action, { prover, payer: "own" }, t);
+  const steps = stepsOf(action, { prover, payer }, t);
   const mine = requests ?? [];
   const rows = mine.map((r) => ({ r, ...answerStatus(ledger, r) }));
   const totals = new Map<
@@ -401,7 +425,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
           <button
             type="button"
             className="link-button"
-            disabled={action.busy || !approved}
+            disabled={action.busy || !approved || needsWallet}
             onClick={() => void open(r)}
           >
             {t("researcher.openAgain")}
@@ -592,8 +616,10 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
         rows={[
           {
             label: t("wallet.title"),
-            value: connection ? shortAddress(connection.addresses.unshielded) : "—",
-            mono: true,
+            value: connection
+              ? shortAddress(connection.addresses.unshielded)
+              : t("researcher.wallet.notConnected"),
+            mono: Boolean(connection),
             action: connection ? (
               <ReconnectWalletButton networkId={settings.networkId} className="link-button" />
             ) : undefined,
@@ -619,7 +645,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     );
 
   let body: ReactNode;
-  if (!connection) {
+  if (!connection && !hrdfPayerAvailable) {
     body = (
       <div className="single-section">
         <WalletPanel networkId={settings.networkId} />
@@ -690,8 +716,23 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
                   value: p,
                   label: t(`prover.${p}`),
                   hint: t(`prover.${p}.hint`),
+                  disabled: p === "wallet" && !connection,
                 }))}
               />
+              {researcherPayers.length > 1 && (
+                <Segmented
+                  name="researcher-payer"
+                  label={t("payer.legend")}
+                  value={payer}
+                  onChange={setPayer}
+                  options={researcherPayers.map((p) => ({
+                    value: p,
+                    label: t(`payer.${p}`),
+                    hint: t(p === "hrdf" ? "researcher.payer.hrdf.hint" : "payer.own.hint"),
+                  }))}
+                />
+              )}
+              {needsWallet && <WalletPanel networkId={settings.networkId} />}
               {batchProgress && (
                 <p className="status" role="status">
                   {t("researcher.batch.progress", {
@@ -701,7 +742,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
                 </p>
               )}
               <PrimaryButton
-                disabled={study === "" || action.busy}
+                disabled={study === "" || action.busy || needsWallet}
                 onPress={() => void newRequest()}
               >
                 {t("researcher.new.create")}
@@ -884,11 +925,25 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
           <h2 id="pay-heading" className="heading">
             {t("researcher.file.title")}
           </h2>
+          {researcherPayers.length > 1 && (
+            <Segmented
+              name="researcher-file-payer"
+              label={t("payer.legend")}
+              value={payer}
+              onChange={setPayer}
+              options={researcherPayers.map((p) => ({
+                value: p,
+                label: t(`payer.${p}`),
+                hint: t(p === "hrdf" ? "researcher.payer.hrdf.hint" : "payer.own.hint"),
+              }))}
+            />
+          )}
+          {needsWallet && <WalletPanel networkId={settings.networkId} />}
           <DropZone
             label={t("researcher.file.open")}
             hint={t("researcher.file.drop")}
             accept="application/json,.json"
-            disabled={stage !== null}
+            disabled={stage !== null || needsWallet}
             onFile={(f) => {
               setPanelOpen(true);
               void payFile(f);
@@ -913,7 +968,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
             e,
             t,
             (entry) => {
-              const c = ctx();
+              const c = ctx(entry.payer ?? "own");
               if (c) void action.retry(entry, c).then(refresh);
             },
             lang,

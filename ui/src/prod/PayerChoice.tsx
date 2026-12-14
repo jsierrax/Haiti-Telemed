@@ -1,5 +1,8 @@
+import { useState } from "react";
 import { useProdT } from "./i18n";
 import type { Payer } from "./settings";
+
+const STORAGE_PREFIX = "telesphoros:payer:";
 
 /** The payers for an action: the researcher pays only for answers, since a consent has no researcher. */
 export const payersFor = (offered: readonly Payer[], answer: boolean): Payer[] =>
@@ -8,6 +11,39 @@ export const payersFor = (offered: readonly Payer[], answer: boolean): Payer[] =
 /** The suggestion: HRDF when offered, since one sponsor wallet links no patient's actions. */
 export const defaultPayer = (offered: readonly Payer[]): Payer =>
   offered.includes("hrdf") ? "hrdf" : (offered[0] ?? "own");
+
+/** Reads a previously saved payer choice for this role, falling back to `fallback`. */
+export function loadSavedPayer(
+  offered: readonly Payer[],
+  role: string,
+  fallback: Payer = defaultPayer(offered),
+): Payer {
+  try {
+    const saved = localStorage.getItem(`${STORAGE_PREFIX}${role}`) as Payer | null;
+    if (saved && offered.includes(saved)) return saved;
+  } catch {
+    // Storage may be unavailable in private browsing or restricted contexts.
+  }
+  return offered.includes(fallback) ? fallback : (offered[0] ?? "own");
+}
+
+/** React state for a role's payer choice, persisted in localStorage across reloads. */
+export function useSavedPayer(
+  offered: readonly Payer[],
+  role: string,
+  fallback?: Payer,
+): [Payer, (next: Payer) => void] {
+  const [payer, setPayerState] = useState<Payer>(() => loadSavedPayer(offered, role, fallback));
+  const setPayer = (next: Payer) => {
+    setPayerState(next);
+    try {
+      localStorage.setItem(`${STORAGE_PREFIX}${role}`, next);
+    } catch {
+      // Ignore storage quota / privacy-mode errors.
+    }
+  };
+  return [payer, setPayer];
+}
 
 /**
  * Who pays a patient's fee (doc/PREPROD_UI.md, "Who pays the patient's fees"), among the options

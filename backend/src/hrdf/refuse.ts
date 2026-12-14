@@ -1,8 +1,10 @@
 /**
  * What HRDF's fee service agrees to pay for (doc/PREPROD_UI_FLOW.md, "HRDF's fee service"):
- * exactly one call to one of the patient's circuits on this contract, and nothing else in the
- * transaction. Otherwise it would sponsor anything anyone sends it: coins, other contracts, the
- * administrator's or the clinics' own actions.
+ * exactly one call to a patient's circuit or an approved researcher's `openRequest` circuit on
+ * this contract, and nothing else in the transaction. Otherwise it would sponsor anything anyone
+ * sends it: coins, other contracts, the administrator's or the clinics' own actions. `openRequest`
+ * proves Merkle membership in `ledger.researchers`, so only HRDF-approved researchers can produce
+ * a valid call.
  *
  * The researcher's page runs the same check on a patient's proof file before paying for it, so
  * this module also runs in the browser: no Node APIs.
@@ -20,6 +22,9 @@ import {
 
 /** The patient's circuits: consenting, withdrawing, and answering a request. */
 export const PATIENT_CIRCUITS = ["grantConsent", "revokeConsent", "proveEligibility"] as const;
+
+/** All circuits HRDF's fee service agrees to sponsor: patient actions and approved researcher requests. */
+export const SPONSORED_CIRCUITS = [...PATIENT_CIRCUITS, "openRequest"] as const;
 
 export type UnboundTx = Transaction<SignatureEnabled, Proof, PreBinding>;
 
@@ -42,7 +47,7 @@ export function parseProven(hex: string): UnboundTx | null {
 export function refuseToPay(
   tx: Transaction<Signaturish, Proofish, Bindingish>,
   contract: string,
-  circuits: readonly string[] = PATIENT_CIRCUITS,
+  circuits: readonly string[] = SPONSORED_CIRCUITS,
 ): string | null {
   if (tx.rewards !== undefined) return "a rewards claim";
   if (tx.guaranteedOffer !== undefined) return "shielded coins";
