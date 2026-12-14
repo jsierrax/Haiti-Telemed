@@ -650,6 +650,8 @@ const en = {
     "The researcher pays for answers only: consent is paid by your own wallet.",
   "patient.answer.requestNotOnLedger":
     "This request isn't on the ledger yet. Ask the researcher to make sure it finished opening, or check that you copied the full code.",
+  "patient.answer.alreadyAnswered":
+    "This request code has already been used. Ask the desk or researcher for a fresh code.",
   "patient.answer.needVisit": "Receive a visit first.",
   "patient.answer.whichVisit": "Which visit to use?",
   "patient.answer.visitOn": "{date}, {clinic}",
@@ -818,6 +820,9 @@ const en = {
   "dispenser.caption":
     "Let the patient scan this with their own phone. Staff never see their answer.",
   "dispenser.empty": "No request pack loaded yet.",
+  "dispenser.autoCheck": "Answered codes advance automatically from the ledger every 15 seconds.",
+  "dispenser.autoChecked": "{count} already answered on the ledger.",
+  "dispenser.checkNow": "Check ledger now",
 
   "researcher.batch.count": "How many requests to open",
   "researcher.batch.progress": "Opening request {current} of {total}…",
@@ -1543,6 +1548,8 @@ const fr: Record<ProdKey, string> = {
     "Le chercheur paie uniquement les réponses : le consentement est payé par votre propre portefeuille.",
   "patient.answer.requestNotOnLedger":
     "Cette demande n'est pas encore dans le registre. Demandez au chercheur de vérifier qu'elle est bien ouverte, ou vérifiez que vous avez copié tout le code.",
+  "patient.answer.alreadyAnswered":
+    "Ce code de demande a déjà été utilisé. Demandez un nouveau code à l'accueil ou au chercheur.",
   "patient.answer.needVisit": "Recevez d'abord une consultation.",
   "patient.answer.whichVisit": "Quelle consultation utiliser ?",
   "patient.answer.visitOn": "{date}, {clinic}",
@@ -1713,6 +1720,10 @@ const fr: Record<ProdKey, string> = {
   "dispenser.caption":
     "Laissez le patient scanner avec son propre téléphone. Le personnel ne voit jamais sa réponse.",
   "dispenser.empty": "Aucun lot de demandes chargé.",
+  "dispenser.autoCheck":
+    "Les codes répondus avancent automatiquement depuis le registre toutes les 15 secondes.",
+  "dispenser.autoChecked": "{count} déjà répondu(s) sur le registre.",
+  "dispenser.checkNow": "Vérifier le registre",
 
   "researcher.batch.count": "Nombre de demandes à ouvrir",
   "researcher.batch.progress": "Ouverture de la demande {current} sur {total}…",

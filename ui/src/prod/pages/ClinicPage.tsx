@@ -93,11 +93,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const { t, lang } = useProdT();
   const connection = useSyncExternalStore(subscribeConnection, currentConnection);
   const readUrl = readUrlOf(settings, connection);
-  const {
-    ledger,
-    error: readError,
-    refresh,
-  } = useLedger(connection ? readUrl : null, settings.contractAddress);
+  const { ledger, error: readError, refresh } = useLedger(readUrl, settings.contractAddress);
   const [identity, setIdentity] = useVaultEntry<Identity>("clinic/identity");
   const [visits, setVisits] = useVaultEntry<VisitBundle[]>("clinic/visits");
   const [visitKeys, setVisitKeys] = useVaultEntry<Record<string, string>>("clinic/visitKeys");

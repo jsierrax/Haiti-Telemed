@@ -284,11 +284,12 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   const askedStudy = request ? fromHex(request.study) : null;
   const asked =
     askedStudy && ledger?.studies.member(askedStudy) ? ledger.studies.lookup(askedStudy) : null;
-  const requestOnLedger = !!(
-    request &&
-    askedStudy &&
-    ledger?.requests.member(pureCircuits.requestKey(fromHex(request.requestSecret), askedStudy))
-  );
+  const requestKey =
+    request && askedStudy
+      ? pureCircuits.requestKey(fromHex(request.requestSecret), askedStudy)
+      : null;
+  const requestOnLedger = !!(requestKey && ledger?.requests.member(requestKey));
+  const requestAlreadyAnswered = !!(requestKey && ledger?.answers.member(requestKey));
   const hasConsent = !!(
     secret &&
     askedStudy &&
@@ -725,23 +726,32 @@ export default function PatientPage({ settings }: { settings: Settings }) {
             </button>
           </div>
         )}
-        {ledger && !requestOnLedger && (
+        {ledger && requestAlreadyAnswered && (
+          <p className="status status--error" role="alert" data-testid="request-already-answered">
+            {t("patient.answer.alreadyAnswered")}
+          </p>
+        )}
+        {ledger && !requestOnLedger && !requestAlreadyAnswered && (
           <p className="notice" role="note" data-testid="request-not-on-ledger">
             {t("patient.answer.requestNotOnLedger")}
           </p>
         )}
         <ValidationFooter
-          ok={hasConsent && myVisits.length > 0}
+          ok={hasConsent && myVisits.length > 0 && !requestAlreadyAnswered}
           text={
-            !hasConsent
-              ? t("patient.answer.needConsent")
-              : myVisits.length === 0
-                ? t("patient.answer.needVisit")
-                : t("patient.answer.ready")
+            requestAlreadyAnswered
+              ? t("patient.answer.alreadyAnswered")
+              : !hasConsent
+                ? t("patient.answer.needConsent")
+                : myVisits.length === 0
+                  ? t("patient.answer.needVisit")
+                  : t("patient.answer.ready")
           }
         />
         <PrimaryButton
-          disabled={busy || myVisits.length === 0 || needsWallet(answerPayer)}
+          disabled={
+            busy || myVisits.length === 0 || requestAlreadyAnswered || needsWallet(answerPayer)
+          }
           onPress={() => void sendAnswer()}
         >
           {t("patient.answer.send")}
@@ -806,6 +816,7 @@ export default function PatientPage({ settings }: { settings: Settings }) {
                     type="button"
                     className="button button--primary"
                     data-testid="save-pending-request"
+                    disabled={requestAlreadyAnswered}
                     onClick={() =>
                       void savePendingRequest(
                         `tsr1.${request.study}.${request.requestSecret}`,
